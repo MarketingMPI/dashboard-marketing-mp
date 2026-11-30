@@ -2380,7 +2380,7 @@ function viewMacro() {
       sub: `${fP(pctOf(k.leads_em_atraso, k.abertos))} dos abertos · ${fN(k.atividades_atrasadas)} ${k.atividades_atrasadas === 1 ? 'atividade vencida' : 'atividades vencidas'}`, d: `<span class="dl na">situação em ${fDM(TODAY)}</span>`,
       tip: 'Leads em aberto com atividade pendente no Pipedrive vencida (data anterior a hoje).\nÉ a situação de hoje, não tem comparação com o período anterior.\nClique para ver a lista no Lead a Lead'}),
     kpiCard({label: 'Entraram no FDS', v: fN(k.fim_de_semana), sub: pctK(k.fim_de_semana, k.leads), d: delta(k.fim_de_semana, pk.fim_de_semana, 0), tip: 'Leads que entraram no sábado ou domingo'}),
-    kpiCard({label: 'Tempo até 1º contato', cls: 'm2', v: `${f1(k.media_dias_1o_contato)}<small>dias</small>`, sub: `mediana ${fD(k.mediana_dias_1o_contato)}`, d: delta(k.media_dias_1o_contato, pk.media_dias_1o_contato, -1, fD), tip: 'Média de dias entre a entrada e o 1º contato (só leads contatados)'}),
+    kpiCard({label: 'Tempo até o 1º contato do consultor', cls: 'm2', v: `${f1(k.media_dias_1o_contato)}<small>dias</small>`, sub: `mediana ${fD(k.mediana_dias_1o_contato)}`, d: delta(k.media_dias_1o_contato, pk.media_dias_1o_contato, -1, fD), tip: 'Média de dias entre a entrada e o 1º contato (só leads contatados)'}),
     kpiCard({label: 'Agendados', v: fN(k.agendados), sub: 'reuniões marcadas no período', d: delta(k.agendados, pk.agendados), tip: 'Leads que tiveram reunião MARCADA no período (entraram na etapa Reunião ou além, ou ganharam atividade de reunião), de qualquer data de entrada. Mesma conta dos Insights'}),
     kpiCard({label: 'Reuniões', v: fN(k.reunioes), sub: 'realizadas no período', d: delta(k.reunioes, pk.reunioes), tip: 'Reuniões CONCLUÍDAS no período, cada uma conta (inclusive a 2ª reunião do mesmo lead). Mesma conta dos Insights'}),
     kpiCard({label: 'Ganhos', v: fN(k.ganhos), sub: 'ganhos no período', d: delta(k.ganhos, pk.ganhos), tip: 'Negócios ganhos dentro do período, de qualquer data de entrada. Mesma conta dos Insights'}),
@@ -2431,7 +2431,7 @@ function consPerf(nome, cart) {
   const rap = X.rows.filter(r => r.d.d1 != null && r.d.d1 < 1).length, pc = (a, b) => b ? a / b * 100 : null;
   // tem = houve lead OU evento no período (13/11/2026): com 0 leads novos mas reunião/ganho no período, as taxas aparecem (sem base = "–")
   return {L, tem: !!(L || k.agendados || k.reunioes || k.ganhos), cart, abertos: kk.abertos, won: kk.ganhos, lost: kk.perdidos, itens: [
-    ['Contato em menos de 1 dia', pc(rap, L), 80, `${fN(rap)} de ${fN(L)} leads`],
+    ['1º contato do consultor em até 1 dia', pc(rap, L), 80, `${fN(rap)} de ${fN(L)} leads`],
     ['MQL → reunião agendada', pc(k.agendados, L), REF_PRU.ag, `${fN(k.agendados)} agendamentos no período ÷ ${fN(L)} leads que entraram`],
     ['Agendada → realizada', pc(k.reunioes, k.agendados), REF_PRU.re / REF_PRU.ag * 100, `${fN(k.reunioes)} reuniões realizadas ÷ ${fN(k.agendados)} agendamentos no período`],
     ['Realizada → fechamento', pc(k.ganhos, k.reunioes), REF_PRU.ga / REF_PRU.re * 100, `${fN(k.ganhos)} ganhos ÷ ${fN(k.reunioes)} reuniões no período`],
@@ -2491,7 +2491,7 @@ function consEvoChart(nome, W) {
 }
 function consLinhaHtml(nome, cardHtml, W, cart) {
   const P = consPerf(nome, cart);
-  const curto = {'Contato em menos de 1 dia': 'Contato < 1 dia', 'MQL → reunião agendada': 'MQL → agendada', 'Agendada → realizada': 'Agendada → realiz.', 'Realizada → fechamento': 'Realiz. → fechamento'};
+  const curto = {'1º contato do consultor em até 1 dia': '1º contato < 1 dia', 'MQL → reunião agendada': 'MQL → agendada', 'Agendada → realizada': 'Agendada → realiz.', 'Realizada → fechamento': 'Realiz. → fechamento'};
   const chips = P.itens.map(([t, v0, ref, sub]) => {
     const acima = v0 != null && v0 > 100.05, v = acima ? 100 : v0, q = v == null ? null : Math.min(100, v / ref * 100);
     const cls = q == null ? 'na' : q >= 100 ? 'ok' : q >= 85 ? 'quase' : 'longe';
@@ -3023,7 +3023,7 @@ const INS_METAS = [
   {k: 'ag', t: 'Reuniões agendadas', tipo: 'fluxo', mes: REF_VOL.mensal.ag, sem: REF_VOL.semanal.ag, movel: REF_PRU.ag, nota: 'agendadas no período, lead de qualquer data'},
   {k: 'reu', t: 'Reuniões realizadas', tipo: 'fluxo', mes: REF_VOL.mensal.re, sem: REF_VOL.semanal.re, movel: REF_PRU.re, nota: 'realizadas no período (atividade concluída)'},
   {k: 'won', t: 'Fechamentos', tipo: 'fluxo', mes: REF_VOL.mensal.ga, sem: REF_VOL.semanal.ga, movel: REF_PRU.ga, nota: 'ganhos no período'},
-  {k: 'rap', t: 'Contato em menos de 1 dia', tipo: 'taxa', meta: 80, nota: 'dos leads que entraram no período'},
+  {k: 'rap', t: '1º contato do consultor em até 1 dia', tipo: 'taxa', meta: 80, nota: 'dos leads que entraram no período'},
   {k: 'tAg', t: 'MQL → reunião agendada', tipo: 'taxa', meta: REF_PRU.ag, nota: 'agendamentos ÷ MQL do período'},
   {k: 'tRe', t: 'Agendada → realizada', tipo: 'taxa', meta: REF_PRU.re / REF_PRU.ag * 100, nota: 'reuniões realizadas ÷ agendadas'},
   {k: 'tGa', t: 'Realizada → fechamento', tipo: 'taxa', meta: REF_PRU.ga / REF_PRU.re * 100, nota: 'ganhos ÷ reuniões realizadas'},
@@ -3078,7 +3078,7 @@ function insDrvHtml(o) {
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const POR = [];
   const FAZ_PAD = {'MQL': ['Manter verba e criativos e acompanhar o custo por lead no próximo período.', 'Revisar no Meta os anúncios com maior custo por lead e passar a verba para os de melhor resultado.'],
-    'Contato em menos de 1 dia': ['Manter o rodízio e a A01 no dia da entrada, inclusive para quem entra sexta à noite.', 'Fazer a A01 no mesmo dia da entrada do lead, antes de qualquer outra atividade.'],
+    '1º contato do consultor em até 1 dia': ['Manter o rodízio e a A01 no dia da entrada, inclusive para quem entra sexta à noite.', 'Fazer a A01 no mesmo dia da entrada do lead, antes de qualquer outra atividade.'],
     'MQL → reunião agendada': ['Manter o convite com 2 horários já na 1ª ligação.', 'Oferecer 2 horários para a reunião já na 1ª ligação e cumprir as 5 atividades da cadência antes de perder o lead.'],
     'Agendada → realizada': ['Manter a confirmação por WhatsApp na véspera e no dia da reunião.', 'Confirmar toda reunião por WhatsApp na véspera e 2 horas antes, e registrar as faltas no Pipedrive.'],
     'Realizada → fechamento': ['Manter o roteiro e marcar o próximo passo ainda na reunião.', 'Sair de toda reunião com o próximo passo e a data do retorno marcados no Pipedrive.']};
@@ -3159,14 +3159,14 @@ function insDrvHtml(o) {
       {se: () => alvo != null && V.mql < alvo && VA && VA.cpl > 0 && V.cpl > VA.cpl * 1.15, txt: () => `O custo por lead subiu de ${fR(VA.cpl)} para ${fR(V.cpl)}. Antes de pôr mais verba, pausar no Meta os anúncios e públicos que mais encareceram e passar a verba para o conjunto com menor custo por lead.`},
       {se: () => V.pMql != null && V.pMql < 80 && (!VA || VA.pMql == null || V.pMql < VA.pMql - 10), txt: () => `Só ${fP(V.pMql)} dos leads viraram MQL${VA && VA.pMql != null ? ` (antes ${fP(VA.pMql)})` : ''}. Revisar no Meta o público e as perguntas de qualificação do formulário (renda e profissão) e cortar os anúncios que mais trazem lead fora do perfil.`},
       {se: () => alvo != null && V.mql < alvo && V.cpl > 0 && V.pMql > 0, txt: () => { const f = Math.ceil(alvo - V.mql); return `${f === 1 ? 'Falta 1 MQL' : `Faltam ${fN(f)} MQL`}. Com ${fR(V.cpl)} por lead e ${fP(V.pMql)} dos leads virando MQL, isso pede cerca de ${fR(f / (V.pMql / 100) * V.cpl)} a mais de verba no Meta, nas campanhas que já geram agendamento.`; }},
-      {se: () => alvo != null && V.mql >= alvo && V.rap != null && V.rap < 80, txt: () => `Meta batida, mas não aumentar a verba agora: só ${fP(V.rap)} dos leads tiveram contato em menos de 1 dia. Mais volume sem contato rápido vira lead perdido por "Sem contato".`},
+      {se: () => alvo != null && V.mql >= alvo && V.rap != null && V.rap < 80, txt: () => `Meta batida, mas não aumentar a verba agora: só ${fP(V.rap)} dos leads tiveram 1º contato do consultor em menos de 1 dia. Mais volume sem contato rápido vira lead perdido por "Sem contato".`},
       {se: () => alvo != null && V.mql >= alvo && V.rap != null && V.rap >= 80, txt: () => `Meta batida e contato rápido (${fP(V.rap)}). Manter verba e criativos; para crescer, subir a verba aos poucos (até 20% por semana) acompanhando o custo por lead.`}]);
     CUR.cs = cs; CUR.bons = bons;
     card('MQL', `Meta geral do B2C · leads qualificados (etiqueta Digital, prefixo TRD/DIAG/RCON)`, fN(v), alvo == null ? 'sem meta por campanha' : `meta ${insN1(alvo)}${parcial ? ' até hoje' : ''}`, st, '',
       fator('Leads novos', 'leads', 'n', 1, 'Leads que entraram no período, de todas as origens') + (S.camp && !PAGAS[S.camp] ? '' : fator('Investimento', 'inv', 'rs', 0, 'Verba no Meta Ads (B2C)') + fator('Custo por lead', 'cpl', 'rs', -1, 'Investimento ÷ leads novos'))
       + fator('Viraram MQL', 'pMql', 'p', 1, 'Parte dos leads novos que conta na meta de MQL'), L);
   }
-  // 2) Contato em menos de 1 dia
+  // 2) 1º contato do consultor em até 1 dia
   {
     const v = x.rap, st = status(v, 80), cs = [], late = x.leads - x.rapN;
     const lento = (x.consultores || []).filter(c => c.leads >= 2 && c.media_dias_1o_contato != null).sort((a, b) => b.media_dias_1o_contato - a.media_dias_1o_contato)[0];
@@ -3176,7 +3176,7 @@ function insDrvHtml(o) {
     if (x.semCont) cs.push(`${fN(x.semCont)} ${x.semCont === 1 ? 'lead ainda está' : 'leads ainda estão'} sem nenhum contato`);
     let L;
     if (!x.leads) L = 'Nenhum lead novo no período.';
-    else if (st === 'bom') L = `<b>Meta atingida:</b> ${fN(x.rapN)} de ${fN(x.leads)} leads tiveram contato em menos de 1 dia.` + lista('Atenção', cs);
+    else if (st === 'bom') L = `<b>Meta atingida:</b> ${fN(x.rapN)} de ${fN(x.leads)} leads tiveram 1º contato do consultor em menos de 1 dia.` + lista('Atenção', cs);
     else L = `<b>${st === 'medida' ? 'Perto da meta' : 'Abaixo da meta'}:</b> ${fN(late)} de ${fN(x.leads)} leads passaram de 1 dia sem contato.` + (cs.length ? lista('Fator provável', cs) : ' O tempo médio de contato está estável: os atrasos estão espalhados entre os consultores.');
     const tz = time.filter(c => c.leads);
     // 'Destaque do time' foi para a coluna O que manter (23/11/2026)
@@ -3189,12 +3189,12 @@ function insDrvHtml(o) {
       {se: () => V.leads >= 5 && V.fds >= 3 && V.rap < 80, txt: () => `${fN(V.fds)} leads entraram no fim de semana: definir um plantão de sábado e domingo no rodízio ou, no mínimo, ligar para todos na segunda até as 10h.`},
       {se: () => V.leads >= 5 && V.rap >= 80, txt: () => { const folga = V.rapN - Math.ceil(V.leads * 0.8); return `${folga <= 0 ? 'Está no limite: um lead atrasado já derruba a meta.' : `Folga de ${fN(folga)} ${folga === 1 ? 'lead' : 'leads'}.`} Manter o rodízio e a A01 no dia da entrada, inclusive para quem entra sexta à noite.`; }}]);
     { const bons = [];
-      if (st === 'bom') bons.push(`${fN(x.rapN)} de ${fN(x.leads)} leads com contato em menos de 1 dia`);
+      if (st === 'bom') bons.push(`${fN(x.rapN)} de ${fN(x.leads)} leads com 1º contato do consultor em menos de 1 dia`);
       if (caiu(x.t1, ant && ant.t1)) bons.push(`1º contato mais rápido: ${fD(ant.t1)} → ${fD(x.t1)} em média`);
       if (x.leads && !x.semCont) bons.push('nenhum lead novo ficou sem contato');
       if (tz.length >= 2 && tz[0].pct_contatados - tz[tz.length - 1].pct_contatados >= 20) bons.push(`${ESC(tz[0].consultor)} foi o destaque: contatou ${fP(tz[0].pct_contatados)} dos ${fN(tz[0].leads)} leads`);
       CUR.cs = cs; CUR.bons = bons; }
-    card('Contato em menos de 1 dia', 'Leads novos contatados (ou agendados) em até 24 horas', fP(v), 'meta 80%', x.leads ? st : null, '',
+    card('1º contato do consultor em até 1 dia', 'Leads novos contatados (ou agendados) em até 24 horas', fP(v), 'meta 80%', x.leads ? st : null, '',
       fator('1º contato médio', 't1', 'd', -1, 'Tempo médio da entrada até o 1º contato') + fator('Sem contato', 'semCont', 'n', -1, 'Leads novos sem nenhum contato registrado')
       + fator('Entraram no fim de semana', 'fds', 'n', 0, 'Leads que entraram sábado ou domingo'), L);
   }
@@ -3414,6 +3414,7 @@ function insTom(c, b, good, minVol = 3) {
   if (Math.abs(r) < 0.15) return 'neu';
   return (r > 0) === (good > 0) ? 'pos' : 'neg';
 }
+const fTmp = d => d == null ? '–' : d < 1 / 24 ? `${Math.max(1, Math.round(d * 1440))} min` : d < 1 ? `${nf1.format(d * 24)} h` : `${nf1.format(d)} ${d < 2 ? 'dia' : 'dias'}`;   // tempo em min/h/dias
 function insVar(c, p, good, fmt, rot, fmtD = fmt) {
   if (c == null || p == null) return `<span class="dl na">sem comparação</span>`;
   const d = c - p, pc = p ? d / Math.abs(p) * 100 : null;
@@ -3451,7 +3452,7 @@ function insResumo(c) {
   const QM = (modo === 'semanal' ? 'Semana' : 'Mês') + (CP ? ' ' + CP : '') + (parcial ? ' (parcial)' : '');
   const l1 = !B ? `${QM}: sem histórico suficiente para comparar.` : !(nPos + nNeg + (c.nMed || 0)) ? `${QM}: pouco volume para avaliar as metas.`
     : `${QM} ${nNeg > nPos ? 'abaixo do esperado' : nPos > nNeg ? 'acima do esperado' : 'dentro do esperado'}: ${fN(nPos)} ${nPos === 1 ? 'meta boa' : 'metas boas'}, ${fN(c.nMed || 0)} na medida e ${fN(nNeg)} ${nNeg === 1 ? 'ruim' : 'ruins'}.`;
-  const MET = [['leads', 'entrada de leads', 1, insN1, 3], ['rap', 'contato em menos de 1 dia', 1, fP, 0], ['ag', 'agendamentos', 1, insN1, 3, 1],
+  const MET = [['leads', 'entrada de leads', 1, insN1, 3], ['rap', '1º contato do consultor em menos de 1 dia', 1, fP, 0], ['ag', 'agendamentos', 1, insN1, 3, 1],
     ['reu', 'reuniões realizadas', 1, insN1, 3, 1], ['won', 'ganhos', 1, insN1, 2, 1], ['cpl', 'custo por lead', -1, fRs, 0]];
   const mv = [];
   if (B) for (const [k, nome, good, fmt, mn, pl] of MET) { const v = x[k], b = B[k];
@@ -3514,13 +3515,13 @@ function insSugestoes(c) {
     chk: {lbl: `leads ${gn(g)}`, v: X => ((X.grupos || []).find(y => y.id === g.id) || {}).leads || 0, good: 1, fmt: insN1, conta: true}});
   // 2) velocidade do 1º contato
   if (x.leads >= 3 && x.rap != null && (x.rap < 50 || (B && insTom(x.rap, B.rap, 1, 0) === 'neg'))) out.push({t: 'Contatar o lead no mesmo dia',
-    hoje: `${fP(x.rap)} dos ${quem} contatados em menos de 1 dia · 1º contato médio de ${fD(x.t1)}`, meta: '80% ou mais dos leads com contato em menos de 1 dia',
+    hoje: `${fP(x.rap)} dos ${quem} contatados em menos de 1 dia · 1º contato médio de ${fD(x.t1)}`, meta: '80% ou mais dos leads com 1º contato do consultor em menos de 1 dia',
     acoes: ['1ª tentativa (ligação + WhatsApp) em até 1 hora para leads que entram no horário comercial',
       'Leads de sábado, domingo e noite entram na fila da 1ª hora do próximo dia útil',
       'Cadência curta: tentativa no dia 0, no dia 1 e no dia 3 antes de espaçar',
       'Alerta de lead novo para o consultor (notificação do Pipedrive ou WhatsApp) em vez de depender de abrir o CRM'],
     impacto: x.leads ? `Chegar a 80% significa contatar no mesmo dia cerca de ${fN(Math.max(0, Math.round(x.leads * 0.8) - x.rapN))} ${quem} a mais por ${INS_NOME[modo][0]}.` : '',
-    chk: {lbl: 'contato em menos de 1 dia', v: X => X.rap, good: 1, fmt: fP}});
+    chk: {lbl: '1º contato do consultor em menos de 1 dia', v: X => X.rap, good: 1, fmt: fP}});
   // 3) leads do período ainda sem contato
   if (x.leads && x.semCont >= 3 && x.semCont / x.leads > 0.2) out.push({t: 'Zerar os leads sem nenhum contato',
     hoje: `${fN(x.semCont)} de ${fN(x.leads)} ${quem} do período (${fP(x.semCont / x.leads * 100)}) sem contato`, meta: 'nenhum lead com mais de 1 dia sem contato',
@@ -3629,7 +3630,7 @@ function insFollowHtml(L, xp, x, frac, modo, rotPrev) {
 }
 /* Metas de REFERÊNCIA dos Insights B2C (até a meta oficial ser definida pelo time). % = quanto da referência foi atingido.
    Funil sobre MQL (agendados 30%, reuniões 15%, ganhos 5%; etapa a etapa 30% → 50% → 33,3%) = REF_PRU; volume = REF_VOL.
-   Contato em menos de 1 dia 80% = referência interna de boa prática comercial. Na visão semanal as taxas etapa a etapa
+   1º contato do consultor em até 1 dia 80% = referência interna de boa prática comercial. Na visão semanal as taxas etapa a etapa
    (agendada → realizada → fechamento) ficam fora: a semana é recente demais para elas. */
 const INS_REF_FONTE = {meta: 'meta oficial do B2C: 40 MQL por mês (≈ 10 por semana)', pru: 'tabela de conversão de referência aplicada à meta de 40 MQL/mês (base = MQL)', int: 'referência interna de boa prática comercial'};
 /* Metas por consultor (abaixo das Metas do funil inteiro, fechado por padrão): as MESMAS taxas de conversão e contato,
@@ -3649,7 +3650,7 @@ function insMetasConsHtml(P, modo, xT, CP, opt) {
   if (opt.cons && S.consultores.length) { const fc = new Set(S.consultores); for (let i = nomes.length - 1; i >= 0; i--) if (!fc.has(nomes[i])) nomes.splice(i, 1); }
   if (opt.cons) nomes.sort(consOrdem);
   const pc = (a, b) => b ? a / b * 100 : null;
-  const cols = [['Contato em menos de 1 dia', c => c.rap, 80, c => `${fN(c.rapN)} de ${fN(c.L)}`],
+  const cols = [['1º contato do consultor em até 1 dia', c => c.rap, 80, c => `${fN(c.rapN)} de ${fN(c.L)}`],
     ['MQL → reunião agendada', c => pc(c.ag, c.L), REF_PRU.ag, c => `${fN(c.ag)} ag. ÷ ${fN(c.L)}`]];
   if (modo === 'mensal') cols.push(['Agendada → realizada', c => pc(c.reu, c.ag), REF_PRU.re / REF_PRU.ag * 100, c => `${fN(c.reu)} ÷ ${fN(c.ag)} ag.`],
     ['Realizada → fechamento', c => pc(c.won, c.reu), REF_PRU.ga / REF_PRU.re * 100, c => `${fN(c.won)} ÷ ${fN(c.reu)} reun.`]);
@@ -3663,7 +3664,7 @@ function insMetasConsHtml(P, modo, xT, CP, opt) {
   return `<details class="card mt np inscmp insmc${opt.cons ? ' consmc' : ''}"${aberto ? ' open' : ''}><summary class="ch"><div><h3>${opt.titulo || 'Funil Consultores'}${CP ? ` · ${ESC(CP)}` : ''}</h3><p>${opt.sub || 'As mesmas contas do bloco acima e dos cards, separadas por consultor (o total do funil é o bloco Metas)'} · ${fN(linhas.length)} ${linhas.length === 1 ? 'consultor' : 'consultores'} · clique para abrir ou fechar</p></div><svg class="fcc" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
     <div class="tw"><table class="t"><thead><tr><th>Consultor</th><th class="num">${opt.cons ? 'Leads' : 'MQL'}</th><th class="num">Agend.</th><th class="num">Reun.</th><th class="num">Ganhos</th>${cols.map(k => `<th class="num">${k[0]}<div class="mut" style="font-weight:400">ref. ${fP(k[2])}</div></th>`).join('')}</tr></thead>
     <tbody>${linhas.map(o => tr(o.n, o.c)).join('')}</tbody></table></div>
-    <div class="mt-n" style="padding:0 18px 14px">${opt.cons ? 'Leads = entraram no período (filtros do topo); agendados, reuniões e ganhos = o que aconteceu no período (lead de qualquer data), os mesmos números dos cartões, do ranking e dos Insights. Referência do funil: tabela de conversão sobre MQL (30% / 15% / 5%); contato em menos de 1 dia: 80%.' : 'MQL = leads que entraram no período; agendamentos, reuniões e ganhos = o que aconteceu no período (lead de qualquer data de entrada), como nos cards.'} % da ref. = quanto da referência cada consultor atingiu (até 100%). A meta de 40 MQL é do B2C inteiro, por isso não é dividida por consultor.${modo === 'semanal' ? ' As taxas etapa a etapa ficam na visão Mensal.' : ''}</div></details>`;
+    <div class="mt-n" style="padding:0 18px 14px">${opt.cons ? 'Leads = entraram no período (filtros do topo); agendados, reuniões e ganhos = o que aconteceu no período (lead de qualquer data), os mesmos números dos cartões, do ranking e dos Insights. Referência do funil: tabela de conversão sobre MQL (30% / 15% / 5%); 1º contato do consultor em menos de 1 dia: 80%.' : 'MQL = leads que entraram no período; agendamentos, reuniões e ganhos = o que aconteceu no período (lead de qualquer data de entrada), como nos cards.'} % da ref. = quanto da referência cada consultor atingiu (até 100%). A meta de 40 MQL é do B2C inteiro, por isso não é dividida por consultor.${modo === 'semanal' ? ' As taxas etapa a etapa ficam na visão Mensal.' : ''}</div></details>`;
 }
 function insMetasHtml(x, CP, parcial, modo, frac) {
   const pc = (a, b) => b ? a / b * 100 : null, V = REF_VOL[modo] || REF_VOL.semanal, ff = frac || 1;
@@ -3674,7 +3675,7 @@ function insMetasHtml(x, CP, parcial, modo, frac) {
     {t: 'Reuniões realizadas', v: x.reu, meta: V.re * ff, fmt: nv, sub: 'realizadas no período', f: 'pru'},
     {t: 'Fechamentos', v: x.won, meta: V.ga * ff, fmt: nv, sub: 'ganhos no período', f: 'pru'}];
   const itens = [
-    {t: 'Contato em menos de 1 dia', v: x.rap, meta: 80, sub: `${fN(x.rapN)} de ${fN(x.leads)} leads`, f: 'int'},
+    {t: '1º contato do consultor em até 1 dia', v: x.rap, meta: 80, sub: `${fN(x.rapN)} de ${fN(x.leads)} leads`, f: 'int'},
     {t: 'MQL → reunião agendada', v: pc(x.ag, x.leads), meta: REF_PRU.ag, sub: `${fN(x.ag)} ${x.ag === 1 ? 'agendamento' : 'agendamentos'} ÷ ${fN(x.leads)} MQL do período`, f: 'pru'}];
   if (modo === 'mensal') itens.push(
     {t: 'Agendada → realizada', v: pc(x.reu, x.ag), meta: REF_PRU.re / REF_PRU.ag * 100, sub: x.ag ? `${fN(x.reu)} ${x.reu === 1 ? 'reunião realizada' : 'reuniões realizadas'} ÷ ${fN(x.ag)} ${x.ag === 1 ? 'agendamento' : 'agendamentos'}` : 'nenhum agendamento no período', f: 'pru'},
@@ -3784,8 +3785,8 @@ function viewInsights() {
   h += '<div class="kpis k8 insk">' + [
     kpiCard({label: 'Leads novos', cls: 'hero', v: fN(x.leads), sub: `${fN(x.cont)} com contato · ${fN(x.semCont)} sem contato`, extra: pa('leads', insN1), d: insVarN(x.leads, B && B.leads, 1, rotMed, ['lead', 'leads']),
       tip: 'Leads que entraram no Funil Alpha no período (sem base importada e sem lançamentos retroativos)'}),
-    kpiCard({label: 'Contato em menos de 1 dia', v: fP(x.rap), sub: `${fN(x.rapN)} de ${fN(x.leads)} · 1º contato médio ${fD(x.t1)}`, extra: pa('rap', fP), d: insVar(x.rap, B && B.rap, 1, fP, rotMed),
-      tip: 'Dos leads que entraram no período, quantos tiveram o 1º contato (ou o agendamento) em menos de 24 horas'}),
+    kpiCard({label: 'Primeiro contato do consultor', v: fTmp(x.t1), sub: `em média, da entrada do lead ao 1º contato · ${fP(x.rap)} em menos de 1 dia (${fN(x.rapN)} de ${fN(x.leads)})`, extra: pa('t1', fTmp), d: insVar(x.t1, B && B.t1, -1, fTmp, rotMed),
+      tip: 'Tempo médio entre a entrada do lead e o 1º contato FEITO PELO CONSULTOR (ligação, WhatsApp ou e-mail concluídos por ele, ou o agendamento). A mensagem automática da Patrícia não conta. Meta: 80% dos leads com o 1º contato do consultor em menos de 1 dia.'}),
     kpiCard({label: `Leads com atraso ${S.insModo === 'mensal' ? '(do mês)' : '(da semana)'}`, cls: AT.n ? 'red' : '', v: fN(AT.n), sub: AT.n ? `${fN(AT.sc)} sem contato · ${fN(AT.cc)} com retorno atrasado` : 'nenhuma atividade vencida',
       extra: `<div class="kx">de ${fN(AT.tot)} ${AT.tot === 1 ? 'lead' : 'leads'} do período · situação de hoje</div>`,
       tip: 'Leads que entraram no período, ainda abertos, com atividade de contato vencida e não concluída no Pipedrive (situação de hoje). Lista completa em Lead a Lead › Em atraso'}),
@@ -5167,7 +5168,7 @@ function funilMetasHtml(C) {
       const sm = st(mql, fixa('mql')), sr = st(rap, 80);
       side = `<div class="fz-s"><div><span>Meta fixa</span><b>${insN1(fixa('mql'))} MQL</b> <small>${rotF}${camp ? ' · meta do B2C inteiro' : ''}</small>${camp ? '' : pill(sm)}</div>
         <div class="fz-sub">${fN(mql)} dos ${fN(L)} leads contam na meta de MQL (etiqueta Digital, prefixo TRD/DIAG/RCON)</div>
-        <div><span>Contato em menos de 1 dia</span><b>${fT(rap)}</b> <small>meta 80%</small>${pill(L ? sr : null)}</div></div>`;
+        <div><span>1º contato do consultor em até 1 dia</span><b>${fT(rap)}</b> <small>meta 80%</small>${pill(L ? sr : null)}</div></div>`;
     } else {
       const fx = fixa(s.key), prop = mql * s.mqlRef / 100;
       side = `<div class="fz-s"><div><span>Meta fixa</span><b>${insN1(fx)}</b> <small>${rotF}${camp ? ' · do B2C inteiro' : ''}</small>${camp ? '' : pill(st(s.v, fx))}</div>

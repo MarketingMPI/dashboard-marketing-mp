@@ -145,7 +145,7 @@ def pipedrive(S, st, B, Ba):
         mov = (l.get("ef") or "").startswith(MOVIDO)
         corte = l["e"] if mov else ""
         k = sorted([painel.contact_time(a), painel.tipo_efetivo(a)] for a in A
-                   if a["done"] and a["type"] in painel.CONTACT_TYPES and painel.contact_time(a))
+                   if a["done"] and a["type"] in painel.CONTACT_TYPES and painel.contact_time(a) and not a.get("auto"))
         k = [x for x in k if x[0] >= corte]
         if not mov and k and k[0][0] < l["e"] and not l.get("dd"):
             pass   # entrada = 1º contato (regra); nada a filtrar

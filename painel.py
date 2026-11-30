@@ -183,9 +183,14 @@ def brt(s):
 
 
 # ---------------------------------------------------------------- coleta
+# 30/11/2026: a A01 concluída pelo n8n "WhatsApp 1º contato" (1ª mensagem automática da Patrícia) NÃO é contato do
+# consultor. Marca pela nota que o fluxo grava; o fluxo deixou de concluir a A01 nessa data (fica para o consultor).
+AUTO_CONTATO_RX = re.compile(r"enviada automaticamente", re.I)
+
+
 def norm_activity(a):
     """Normaliza atividade da v1 (/deals/{id}/activities) ou da v2 (/activities)."""
-    return {"id": a["id"], "type": a.get("type") or "", "done": bool(a.get("done")),
+    return {"id": a["id"], "type": a.get("type") or "", "done": bool(a.get("done")), "auto": bool(AUTO_CONTATO_RX.search(a.get("note") or "")),
             "done_at": (a.get("marked_as_done_time") or None) or None, "due": a.get("due_date"), "due_t": a.get("due_time") or None,
             "add": a.get("add_time"),
             "subj": (a.get("subject") or "")[:60], "deleted": bool(a.get("is_deleted")) or a.get("active_flag") is False}
@@ -352,6 +357,23 @@ def sync(full=False):
                 per[did]["acts"] = [n for n in (norm_activity(a) for a in acts) if not n["deleted"]]
     ids = {d["id"] for d in deals}
     per = {k: v for k, v in per.items() if k in ids}
+    if cache.get("auto_v") != 1:   # 1x: marca as A01 concluídas pela automação que já estavam no cache (sem a nota)
+        try:
+            cur, auto_ids = None, set()
+            while True:
+                p = {"updated_since": "2026-10-28T00:00:00Z", "done": "true", "limit": 500}
+                if cur: p["cursor"] = cur
+                r = get("/v2/activities", **p)
+                auto_ids |= {a["id"] for a in r.get("data") or [] if AUTO_CONTATO_RX.search(a.get("note") or "")}
+                cur = (r.get("additional_data") or {}).get("next_cursor")
+                if not cur: break
+            for v in per.values():
+                for a in v.get("acts") or []:
+                    if a["id"] in auto_ids: a["auto"] = True
+            cache["auto_v"] = 1
+            print("Contatos automáticos marcados:", len(auto_ids))
+        except Exception as e:
+            print("AVISO marcação de contato automático:", type(e).__name__)
     # mantém o que NÃO é do Pipedrive (Instagram, mídia, MP PRO, Aplicação…): sem isso, cada leitura do Pipedrive zerava
     # o histórico do Instagram (stories, dias mais antigos) e obrigava a reler a mídia inteira.
     resto = {k: v for k, v in cache.items() if k not in PD_CHAVES}
@@ -483,7 +505,7 @@ def model(cache):
         # Cada atividade de contato CONCLUÍDA = 1 contato (pedido do usuário: A01 e A02 marcadas = 2 contatos,
         # mesmo concluídas no mesmo minuto). Pendentes não contam.
         contacts = sorted([contact_time(a), tipo_efetivo(a)]
-                          for a in info["acts"] if a["done"] and a["type"] in CONTACT_TYPES and contact_time(a))
+                          for a in info["acts"] if a["done"] and a["type"] in CONTACT_TYPES and contact_time(a) and not a.get("auto"))
         # Reuniões MARCADAS: quando cada atividade de reunião foi criada (aberta ou concluída) = agendamento
         ra = sorted({brt(a["add"]) for a in info["acts"] if a.get("add") and eh_reuniao(a)})
         # faltas (no-show) concluídas: base do comparecimento às reuniões (Insights)
