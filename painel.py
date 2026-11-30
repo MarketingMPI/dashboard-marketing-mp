@@ -656,6 +656,64 @@ def sync_midia(old):
             "atualizado_em": datetime.now(BRT).strftime("%Y-%m-%dT%H:%M:%S-03:00")}
 
 
+def _brl_cent(s):
+    """'Saldo disponível (R$1.234,56 BRL)' / 'Available balance (R$1,234.56 BRL)' -> centavos."""
+    m = re.search(r"([\d][\d.,\s\u00a0]*)", (s or "").split("R$", 1)[-1])
+    if not m: return None
+    n = re.sub(r"[\s\u00a0]", "", m.group(1)).rstrip(".,")
+    if re.search(r",\d{1,2}$", n): n = n.replace(".", "").replace(",", ".")      # 1.234,56
+    elif re.search(r"\.\d{1,2}$", n): n = n.replace(",", "")                     # 1,234.56
+    else: n = n.replace(".", "").replace(",", "")                                  # 10.000 / 10,000 (inteiro)
+    try: return int(round(float(n) * 100))
+    except ValueError: return None
+
+
+def sync_meta_conta(old):
+    """Saldo da conta de anúncios (pré-paga), gasto de hoje e dos últimos 60 dias (TODAS as campanhas, B2C e B2B:
+    gastam do mesmo saldo) e recargas (PIX/boleto) pelo histórico de atividades. Uma foto do saldo por leitura
+    (o painel atualiza de hora em hora). SOMENTE LEITURA."""
+    old = old or {}
+    tok = meta_token()
+    if not tok: return {**old, "erro": "sem token da Meta"}
+    agora = datetime.now(BRT); hoje = agora.date()
+    try:
+        q = urllib.parse.urlencode({"access_token": tok, "fields": "name,currency,account_status,balance,amount_spent,spend_cap,is_prepay_account,funding_source_details,disable_reason"})
+        a = json.loads(urllib.request.urlopen(urllib.request.Request(META_API + META_ACCOUNT + "?" + q, headers={"User-Agent": "mp-dashboard/1.0"}), timeout=60).read())
+        dias = meta_get(f"{META_ACCOUNT}/insights", tok, level="account", time_increment=1, fields="spend",
+                        time_range=json.dumps({"since": (hoje - timedelta(days=60)).isoformat(), "until": hoje.isoformat()}))
+        act = meta_get(f"{META_ACCOUNT}/activities", tok, limit=200, fields="event_type,event_time,extra_data",
+                       since=(hoje - timedelta(days=120)).isoformat())
+    except Exception as e:
+        return {**old, "erro": f"falha ao consultar a Meta ({getattr(e, 'code', None) or type(e).__name__})"}
+    fs = a.get("funding_source_details") or {}
+    saldo = _brl_cent(fs.get("display_string"))
+    cap, gasto_total = int(a.get("spend_cap") or 0), int(a.get("amount_spent") or 0)
+    if saldo is None and cap: saldo = max(0, cap - gasto_total)
+    rec = []
+    for x in act:
+        if x.get("event_type") != "funding_event_successful": continue
+        try: ex = json.loads(x.get("extra_data") or "{}")
+        except ValueError: ex = {}
+        ts = datetime.fromisoformat(x["event_time"].replace("+0000", "+00:00")).astimezone(BRT)
+        rec.append([ts.strftime("%Y-%m-%dT%H:%M"), int(ex.get("amount") or 0), ex.get("network_id") or ""])
+    gd = {r["date_start"]: int(round(float(r.get("spend") or 0) * 100)) for r in dias}
+    fotos = dict(old.get("fotos") or {})
+    if saldo is not None: fotos[agora.strftime("%Y-%m-%dT%H:%M")] = saldo
+    corte = (hoje - timedelta(days=60)).isoformat()
+    fotos = {k: v for k, v in fotos.items() if k >= corte}
+    return {"saldo": saldo, "pre_pago": bool(a.get("is_prepay_account")), "status": a.get("account_status"), "motivo": a.get("disable_reason"),
+            "moeda": a.get("currency"), "nome": a.get("name"), "limite": cap or None, "gasto_total": gasto_total,
+            "gasto_hoje": gd.get(hoje.isoformat(), 0), "dias": sorted([k, v] for k, v in gd.items()),
+            "recargas": sorted(rec), "fotos": fotos, "erro": None, "lido_em": agora.strftime("%Y-%m-%dT%H:%M:%S-03:00")}
+
+
+def meta_conta_payload(m):
+    if not m: return {"erro": "sem dados"}
+    out = {k: m.get(k) for k in ("saldo", "pre_pago", "status", "motivo", "moeda", "limite", "gasto_hoje", "dias", "recargas", "erro", "lido_em")}
+    out["fotos"] = sorted([k, v] for k, v in (m.get("fotos") or {}).items())
+    return out
+
+
 def midia_payload(m):
     """Só campanhas B2C. Investimento em CENTAVOS (inteiro) para a soma ser exata no dashboard e na auditoria."""
     if not m or not m.get("dias"):
@@ -1753,6 +1811,8 @@ def collect(full=False):
                                   "erro": "limite diário de consultas do Pipedrive atingido" if "429" in str(e) else "falha de conexão com o Pipedrive"}
             print("AVISO Aplicação Direta:", cache["aplicacao"]["erro"])
     cache["midia"] = sync_midia(cache.get("midia"))
+    cache["meta_conta"] = sync_meta_conta(cache.get("meta_conta"))
+    print("Meta saldo:", cache["meta_conta"].get("erro") or f"lido às {cache['meta_conta']['lido_em'][11:16]}")
     cache["mppro"] = mppro_payload(cache["midia"], cache.get("mppro"))
     cache["ig"] = sync_instagram(cache.get("ig"))
     cache["ig_ads"] = sync_ig_ads(cache.get("ig_ads"))
@@ -1765,7 +1825,7 @@ def collect(full=False):
     tmp = CACHE.with_suffix(".tmp"); tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8"); tmp.replace(CACHE)
     snap = {"gerado_em": now.astimezone(BRT).strftime("%Y-%m-%dT%H:%M:%S-03:00"),
             "stages": [{"id": s, "nome": n} for s, n in STAGES],
-            "tipos": TYPE_NAMES, "equipe": EQUIPE, "leads": leads, "midia": midia_payload(cache["midia"]), "mppro": cache["mppro"], "ig": ig_payload(cache["ig"], cache.get("ig_ads")), "ga4": ga4_payload(cache.get("ga4"), cache.get("midia")), "mphub": mphub_payload(), "mppro_alunos": alunos_payload(), "youtube": youtube_payload(), "aplicacao": aplicacao_payload(cache),
+            "tipos": TYPE_NAMES, "equipe": EQUIPE, "leads": leads, "midia": midia_payload(cache["midia"]), "meta_conta": meta_conta_payload(cache.get("meta_conta")), "mppro": cache["mppro"], "ig": ig_payload(cache["ig"], cache.get("ig_ads")), "ga4": ga4_payload(cache.get("ga4"), cache.get("midia")), "mphub": mphub_payload(), "mppro_alunos": alunos_payload(), "youtube": youtube_payload(), "aplicacao": aplicacao_payload(cache),
             "meta": {"pipeline": "B2C Funil Alpha (45)", "excluidos_teste": excl.get("teste", 0),
                      "coleta": "completa" if was_full else f"incremental ({n_changed} negócios atualizados)",
                      "erro_pipedrive": erro_pd, "pipedrive_em": cache.get("last_run"),
