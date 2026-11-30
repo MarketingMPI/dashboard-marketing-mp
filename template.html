@@ -4868,10 +4868,10 @@ function viewInstagram() {
     h += `<div class="igh mt" id="ig-${ESC(c.user)}">${igFoto(c) ? `<span class="igav igavh" style="background:${cor}"><img src="${igFoto(c)}" alt=""></span>` : `<span class="igdot lg" style="background:${cor}"></span>`}<div><h3>@${ESC(c.user)}</h3><p>${ESC(c.nome)} · ${fN(c.seguidores_hoje)} seguidores hoje</p></div>
       <a class="igl" href="https://www.instagram.com/${encodeURIComponent(c.user)}/" target="_blank" rel="noopener noreferrer">abrir perfil ↗</a></div>`;
     h += '<div class="kpis k6 k10">' + [
-      kpiCard({label: 'Saldo de seguidores', cls: 'hero', v: fSaldo(igSaldo(c)),
-        sub: `${fN(c.novos_seguidores)} novos − ${fN(c.deixaram_de_seguir)} saíram · ${fN(c.seguidores_fim ?? c.seguidores_hoje)} seguidores`,
-        d: `<span class="vs">ant.: ${fSaldo(igSaldo(p))}</span>`, extra: igMetaPer(c.user, 'novos_seguidores', c.novos_seguidores, fN, 'novos: ') + igMetaPer(c.user, 'saldo_seguidores', igSaldo(c), fSaldo),
-        tip: 'Saldo = novos seguidores − deixaram de seguir no período (número principal pedido no documento de metas). Embaixo, o total de seguidores no último dia do período.'}),
+      kpiCard({label: 'Seguidores', cls: 'hero', v: fN(c.seguidores_fim ?? c.seguidores_hoje),   // 30/11/2026: total como número principal; saldo embaixo
+        sub: `saldo <b>${fSaldo(igSaldo(c))}</b> no período · ${fN(c.novos_seguidores)} entraram − ${fN(c.deixaram_de_seguir)} saíram`,
+        d: igDelta(c.seguidores_fim, p.seguidores_fim), extra: igMetaPer(c.user, 'novos_seguidores', c.novos_seguidores, fN, 'novos: ') + igMetaPer(c.user, 'saldo_seguidores', igSaldo(c), fSaldo),
+        tip: 'Total de seguidores no último dia do período. Embaixo, o saldo do período: quem começou a seguir menos quem deixou de seguir.'}),
       kpiCard({label: 'Visualizações', v: fN(c.views), sub: `${f1(c.dias_com_dados ? c.views / c.dias_com_dados : null)} por dia`, d: igDelta(c.views, p.views), extra: igMetaPer(c.user, 'views', c.views, fN), tip: org ? 'Vezes que posts, reels e stories do perfil foram vistos no período, SEM as visualizações de anúncios pagos' : modo === 'ads' ? 'Visualizações vindas de anúncios pagos no período' : 'Total de visualizações do perfil (orgânico + anúncios)'}),
       kpiCard({label: 'Alcance médio por dia', v: fN(c.alcance_medio_dia == null ? null : Math.round(c.alcance_medio_dia)), sub: 'contas diferentes por dia', d: igDelta(c.alcance_medio_dia, p.alcance_medio_dia, x => fN(Math.round(x))), tip: `Média do alcance diário (${MN.toLowerCase()}). O alcance não se soma entre dias (a mesma pessoa conta em vários dias).`}),
       kpiCard({label: 'Interações', v: fN(c.interacoes), sub: `${fN(c.curtidas)} curtidas · ${fN(c.comentarios)} coment.`, d: igDelta(c.interacoes, p.interacoes), tip: `Curtidas, comentários, compartilhamentos e salvamentos no período (${MN.toLowerCase()})`}),
