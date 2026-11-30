@@ -4782,11 +4782,22 @@ function igEvoChart(E, perfil, k, nome, sel, W, contasInfo) {
 }
 /* Seguidores em linha (17/11/2026): eixo começa perto do menor valor para a evolução aparecer (total acumulado). */
 function igEvoLinha(E, perfil, nome, sel, W, lista, tot, fmt) {
-  const P = E.bs, Hh = 172, pl = 56, pr = 16, pt = 22, pb = 24, pw = W - pl - pr, ph = Hh - pt - pb;
+  const uS0 = lista.length === 1 ? lista[0].user : null, temMeta = !!(uS0 && IG_META_SEG[uS0]);
+  const P = E.bs, Hh = 172, pl = 56, pr = temMeta ? 96 : 16, pt = 22, pb = 24, pw = W - pl - pr, ph = Hh - pt - pb;
   const vs = tot.filter(v => v != null);
   if (!vs.length) return emptyBox('Sem dados de seguidores', 'Ainda não há histórico para este período.');
   const uS = lista.length === 1 ? lista[0].user : null, esp = P.map(b => uS && b.ate > IG_SEG_BASE ? igSegEsperado(uS, b.ate > TODAY ? TODAY : b.ate) : null);
-  const vsE = vs.concat(esp.filter(v => v != null));
+  // linha de meta da escala (30/11/2026): seguidores esperados no fim do período atual (ou do próximo, se o atual já fechou)
+  let metaV = null, metaQuando = '';
+  if (uS && igSegInfo(uS)) {
+    const fut = P.find(b => b.ate > IG_SEG_BASE);
+    let fim = fut ? fut.ate : null;
+    if (!fim) { const last = P[P.length - 1].ate;
+      if (E.g === 'semanal') fim = addDays(last, 7);
+      else { const [yy, mm] = last.split('-').map(Number); fim = new Date(Date.UTC(yy, mm + (IG_MESES_G[E.g] || 1), 0)).toISOString().slice(0, 10); } }
+    metaV = igSegEsperado(uS, fim); metaQuando = fDay(fim);
+  }
+  const vsE = vs.concat(esp.filter(v => v != null), metaV != null ? [metaV] : []);
   const mn = Math.min(...vsE), mxv = Math.max(...vsE), rng = Math.max(mxv - mn, Math.max(10, mxv * .02));
   const lo = Math.max(0, Math.floor((mn - rng * .25) / 10) * 10), hi = Math.ceil((mxv + rng * .25) / 10) * 10;
   const y = v => pt + ph - ph * (v - lo) / Math.max(1, hi - lo), bw = pw / Math.max(1, P.length);
@@ -4802,6 +4813,10 @@ function igEvoLinha(E, perfil, nome, sel, W, lista, tot, fmt) {
     if (s.length > 1) g += `<path d="M${s[0][0]},${pt + ph} ${s.map(q => `L${q[0]},${q[1]}`).join(' ')} L${s[s.length - 1][0]},${pt + ph} Z" fill="${cor}" opacity=".08"/>`;
     g += `<polyline points="${s.map(q => q.join(',')).join(' ')}" fill="none" stroke="${cor}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
+  if (metaV != null) { const ym = y(metaV), rot = 'meta ' + fN(metaV), tw = rot.length * 6.4 + 12, lx = W - pr + 6;
+    g += `<line x1="${pl}" x2="${W - pr + 4}" y1="${ym}" y2="${ym}" stroke="#1c1c1c" stroke-width="1.3" stroke-dasharray="5 4" opacity=".75" pointer-events="none"/>`
+      + `<rect x="${lx}" y="${ym - 9}" width="${tw}" height="18" rx="9" fill="#1c1c1c"><title>Seguidores esperados em ${metaQuando} para chegar à meta de ${fN(IG_META_SEG[uS])}</title></rect>`
+      + `<text x="${lx + tw / 2}" y="${ym + 4}" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#fff" pointer-events="none">${rot}</text>`; }
   const pe = P.map((b, i) => esp[i] == null ? null : [pl + i * bw + bw / 2, y(esp[i])]).filter(Boolean);
   if (pe.length) g += `<polyline points="${pe.map(q => q.join(',')).join(' ')}" fill="none" stroke="#1c1c1c" stroke-width="1.4" stroke-dasharray="5 4" opacity=".7"/>` + pe.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="2.4" fill="#1c1c1c" opacity=".7"/>`).join('');
   P.forEach((b, i) => {
@@ -4852,7 +4867,7 @@ function igEvoHtml(contasInfo, vw, perfilId) {   // um bloco por perfil (11/11/2
     h += `<div class="mpsec${gi ? ' mpsec2' : ''}"><b>${gt}</b><span>${gs}</span></div>`;
     for (const k of ks) { const nome = (IGE_MET.find(m => m[0] === k) || [])[1];
     const mt = conta ? igMetaEvo(conta.user, k, g) : null, segN = k === 'seguidores_fim' && conta && IG_META_SEG[conta.user];
-    h += `<div class="g g32 mprow"><div class="card"><div class="ch"><div><h3>${nome} <small>por ${nomeG}</small></h3>${segN ? '<p>linha tracejada = trajetória até a meta de seguidores (a partir de dez/26)</p>' : mt ? '' : k === 'cliques_site' && conta && IG_METAS[conta.user] && g === 'semanal' ? '<p>a meta de cliques é mensal: veja no Mensal</p>' : ''}</div>${mt ? '<div class="lg"><span><i style="background:#00a611"></i>bateu</span><span><i style="background:#d9a441"></i>80–99%</span><span><i style="background:#c0392b"></i>abaixo de 80%</span><span><i style="background:none;border-top:2px dashed #1c1c1c;height:0;border-radius:0"></i>' + (mt.pos ? 'meta: saldo positivo' : `meta ${mt.taxa ? fP(mt.alvo) + ' ou mais' : fN(mt.alvo)}`) + '</span></div>' : ''}</div>${igEvoChart(E, perfil, k, nome, sel, W, contasInfo)}</div>
+    h += `<div class="g g32 mprow"><div class="card"><div class="ch"><div><h3>${nome} <small>por ${nomeG}</small></h3>${segN ? '<p>linha tracejada = seguidores que o perfil precisa ter no fim do período para chegar à meta</p>' : mt ? '' : k === 'cliques_site' && conta && IG_METAS[conta.user] && g === 'semanal' ? '<p>a meta de cliques é mensal: veja no Mensal</p>' : ''}</div>${mt ? '<div class="lg"><span><i style="background:#00a611"></i>bateu</span><span><i style="background:#d9a441"></i>80–99%</span><span><i style="background:#c0392b"></i>abaixo de 80%</span><span><i style="background:none;border-top:2px dashed #1c1c1c;height:0;border-radius:0"></i>' + (mt.pos ? 'meta: saldo positivo' : `meta ${mt.taxa ? fP(mt.alvo) + ' ou mais' : fN(mt.alvo)}`) + '</span></div>' : ''}</div>${igEvoChart(E, perfil, k, nome, sel, W, contasInfo)}</div>
       ${igEvoCard(E, perfil, k, nome, sel, contasInfo)}</div>`;
     }
   });
