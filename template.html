@@ -4647,12 +4647,13 @@ function igEvoVal(b, perfil, k) {
   return v.length ? v.reduce((s, x) => s + x, 0) : null;
 }
 function igEvoChart(E, perfil, k, nome, sel, W, contasInfo) {
-  const P = E.bs, Hh = 172, pl = 56, pr = 12, pt = 18, pb = 24, pw = W - pl - pr, ph = Hh - pt - pb;
   const lista = perfil === 'todos' ? contasInfo : contasInfo.filter(c => c.id === perfil);
+  const meta = k !== 'seguidores_fim' && lista.length === 1 ? igMetaEvo(lista[0].user, k, E.g) : null;
+  const P = E.bs, Hh = 172, pl = 56, pr = meta ? 76 : 12, pt = 18, pb = 24, pw = W - pl - pr, ph = Hh - pt - pb;
   const fmt = igFmt(k);
   const tot = P.map(b => igEvoVal(b, perfil, k));
   if (k === 'seguidores_fim') return igEvoLinha(E, perfil, nome, sel, W, lista, tot, fmt);   // seguidores em LINHA (17/11/2026)
-  const meta = lista.length === 1 ? igMetaEvo(lista[0].user, k, E.g) : null, vals = tot.filter(v => v != null);
+  const vals = tot.filter(v => v != null);
   const mx = niceMax(Math.max(k === 'engajamento_posts' ? 0.1 : 1, ...vals, meta ? meta.alvo : 0)), mnV = k === 'saldo_seguidores' ? Math.min(0, ...vals) : 0, mn = mnV < 0 ? -niceMax(-mnV) : 0;   // só o saldo tem barra negativa
   const y = v => pt + ph - ph * (v - mn) / (mx - mn), bw = pw / Math.max(1, P.length), w = Math.max(4, Math.min(bw * .6, 54));
   const fAx = k === 'engajamento_posts' ? fP : k === 'saldo_seguidores' ? fSaldo : (v => fN(Math.round(v)));
@@ -4683,8 +4684,10 @@ function igEvoChart(E, perfil, k, nome, sel, W, contasInfo) {
     g += `<rect class="hit" x="${pl + i * bw}" y="${pt - 14}" width="${bw}" height="${ph + 14}" data-tip="${ESC(tip)}" data-mpmb="${i}" style="cursor:pointer"/>`;
   });
   if (meta) { const ym = y(meta.alvo);   // linha da meta (saldo: a própria linha do zero)
-    g += `<line x1="${pl}" x2="${W - pr}" y1="${ym}" y2="${ym}" stroke="#1c1c1c" stroke-width="1.3" stroke-dasharray="5 4" opacity=".75" pointer-events="none"/>`
-; }   // o valor da meta fica na legenda do card (não cobre as barras)
+    const rot = meta.pos ? 'saldo > 0' : 'meta ' + (meta.taxa ? fP(meta.alvo) : fmt(meta.alvo)), tw = rot.length * 6.4 + 12, lx = W - pr + 6;
+    g += `<line x1="${pl}" x2="${W - pr + 4}" y1="${ym}" y2="${ym}" stroke="#1c1c1c" stroke-width="1.3" stroke-dasharray="5 4" opacity=".75" pointer-events="none"/>`
+      + `<rect x="${lx}" y="${ym - 9}" width="${tw}" height="18" rx="9" fill="#1c1c1c" pointer-events="none"/>`
+      + `<text x="${lx + tw / 2}" y="${ym + 4}" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#fff" pointer-events="none">${rot}</text>`; }   // rótulo na ponta da linha, fora das barras
   return `<div class="svgc"><svg width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Evolução de ${ESC(nome)}">${g}</svg></div>`;
 }
 /* Seguidores em linha (17/11/2026): eixo começa perto do menor valor para a evolução aparecer (total acumulado). */
