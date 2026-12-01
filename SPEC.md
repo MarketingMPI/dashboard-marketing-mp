@@ -137,7 +137,7 @@ Header mostra "Dados do Pipedrive em dd/mm/aaaa hh:mm" + selo "atualização aut
 3. Tooltips em hover nos gráficos; animações sutis de transição; estados vazios ("Nenhum lead no período").
 4. Responsivo (desktop primeiro, funcional em celular). Sem dados pessoais além do nome do negócio (sem e-mail/telefone).
 5. Rodapé "Como ler este dashboard" com as definições acima em linguagem simples
-   (contato = atividade de contato concluída; atividades pendentes da cadência não contam; datas em horário de Brasília; testes excluídos).
+   (contato = atividade de contato concluída; atividades pendentes da cadência não contam; datas em horário de Brasília; testes excluídos; leads da campanha de PGBL — título ou etiqueta começando com "PGBL" — também ficam fora, e a campanha "[B2C] PGBL…" sai do investimento B2C, desde 01/12/2026).
 
 
 ## Veracidade das datas (coleta, painel.py)

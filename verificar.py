@@ -75,12 +75,15 @@ def pipedrive(S, st, B, Ba):
     users = {u["id"]: u["name"] for u in painel.get("/v1/users")["data"]}
     depois = lambda d: (_utc(d.get("update_time")) or lido) > lido
     TEST = painel.TEST_RX
+    LBS = {int(k): v for k, v in (json.loads(painel.CACHE.read_text(encoding="utf-8")).get("labels") or {}).items()} if painel.CACHE.exists() else {}
     vistos = set()
     for d in deals:
         did, tit = d["id"], d.get("title") or ""
         vistos.add(did)
         if TEST.search(tit) or TEST.search(d.get("lost_reason") or ""):
             B.ok(did not in L and did not in canon, "registro de teste aparece no painel", [did]); continue
+        if painel.fora_b2c(tit, [LBS.get(i, str(i)) for i in (d.get("label_ids") or [])]):
+            B.ok(did not in L and did not in canon, "lead de PGBL (fora do painel) aparece no painel", [did]); continue
         if did in canon:
             c = canon[did]
             if d["status"] == "won" and c["s"] != "won" and not depois(d):

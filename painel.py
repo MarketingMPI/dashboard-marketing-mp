@@ -85,6 +85,11 @@ def sem_pii(txt):
 
 
 TEST_RX = re.compile(r"\b(teste|test lead|zzteste|dummy)\b|registro de teste", re.I)
+# Fora do painel B2C (01/12/2026, decisão do usuário): leads da campanha de PGBL (WhatsApp) não dá para saber se são
+# MQL; sujariam as contas. Saem pelo prefixo do título "PGBL…" ou pela etiqueta "PGBL…" (ex.: PGBL-2026).
+FORA_RX = re.compile(r"^\s*PGBL", re.I)
+def fora_b2c(title, labels):
+    return bool(FORA_RX.match(title or "")) or any(FORA_RX.match(str(x)) for x in (labels or []))
 
 
 # ---------------------------------------------------------------- HTTP
@@ -500,6 +505,8 @@ def model(cache):
             excl["teste"] += 1; continue
         info = per.get(str(d["id"])) or {"acts": [], "log": []}
         lb = [labels.get(i, str(i)) for i in (d.get("label_ids") or [])]
+        if fora_b2c(title, lb):
+            excl["pgbl"] += 1; continue
         owner = users.get(d.get("owner_id"), "Sem responsável")
         if owner == "Marketing": owner = "Sem consultor (Marketing)"
         # Cada atividade de contato CONCLUÍDA = 1 contato (pedido do usuário: A01 e A02 marcadas = 2 contatos,
@@ -638,6 +645,7 @@ def grupo_midia(nome):
     n = nome or ""
     b2c = re.search(r"\[B2C\]", n, re.I) or re.search(r"tr[ií]ade|diagn[oó]stico", n, re.I)
     if not b2c or re.search(r"\[B2B\]", n, re.I): return None
+    if re.search(r"\bPGBL\b", n, re.I): return None   # 01/12/2026: PGBL fora do painel B2C (leads e investimento)
     if re.search(r"tr[ií]ade", n, re.I): return "trd"
     if re.search(r"diagn[oó]stico", n, re.I): return "diag"
     if re.search(r"\[ISCA\]", n, re.I): return "isca"
@@ -1848,7 +1856,7 @@ def collect(full=False):
     snap = {"gerado_em": now.astimezone(BRT).strftime("%Y-%m-%dT%H:%M:%S-03:00"),
             "stages": [{"id": s, "nome": n} for s, n in STAGES],
             "tipos": TYPE_NAMES, "equipe": EQUIPE, "leads": leads, "midia": midia_payload(cache["midia"]), "meta_conta": meta_conta_payload(cache.get("meta_conta")), "mppro": cache["mppro"], "ig": ig_payload(cache["ig"], cache.get("ig_ads")), "ga4": ga4_payload(cache.get("ga4"), cache.get("midia")), "mphub": mphub_payload(), "mppro_alunos": alunos_payload(), "youtube": youtube_payload(), "aplicacao": aplicacao_payload(cache),
-            "meta": {"pipeline": "B2C Funil Alpha (45)", "excluidos_teste": excl.get("teste", 0),
+            "meta": {"pipeline": "B2C Funil Alpha (45)", "excluidos_teste": excl.get("teste", 0), "excluidos_pgbl": excl.get("pgbl", 0),
                      "coleta": "completa" if was_full else f"incremental ({n_changed} negócios atualizados)",
                      "erro_pipedrive": erro_pd, "pipedrive_em": cache.get("last_run"),
                      "pipedrive_intervalo_min": PIPEDRIVE_INTERVALO_MIN, "pipedrive_janela": "seg a sex, 7h às 19h"}}
