@@ -4441,10 +4441,18 @@ const HUB_META = 330, HUB_META_ATE = '2026-12-31';
    da fotografia; "acessaram no período" só é exato quando o período termina na data da fotografia ou depois. */
 const HU = {id: 0, nome: 1, role: 2, emp: 3, criado: 4, ult: 5, disp: 6, cid: 7, uf: 8, perfil: 9, pl: 10, anos: 11, mp: 13, rede: 14};   // mp = é da Rede Meu Patrimônio
 const HUB_ROLE = {viewer: 'Visualizador', admin: 'Admin', master: 'Master', consultor: 'Consultor', gestor_company: 'Gestor da empresa'};
-const HUB_PERFIL = {consultor: 'Consultor', consultor_investimento: 'Consultor de investimentos', especialista_investimentos: 'Especialista em investimentos',
-  assessor_investimento: 'Assessor de investimentos', assessor: 'Assessor', gerente_banco: 'Gerente de banco', bancario: 'Bancário', back_office: 'Back office',
-  nao_atuo: 'Não atua no mercado', outro: 'Outro'};
-const hubPerfil = v => !v ? 'Não informado' : HUB_PERFIL[v] || v;
+/* Perfil profissional (03/12/2026, pedido do usuário): só as 7 opções do formulário de cadastro do HUB. Códigos da versão
+   antiga do formulário (consultor, especialista_investimentos, assessor, bancario) entram na opção atual equivalente e o
+   texto livre de quem escolheu "Outro" (ex.: Advogado) entra em Outro; o texto original aparece só no detalhe do usuário. */
+const HUB_PERFIL = {consultor_investimento: 'Consultor de investimento', consultor: 'Consultor de investimento', especialista_investimentos: 'Consultor de investimento',
+  assessor_investimento: 'Assessor de investimento', assessor: 'Assessor de investimento', gerente_banco: 'Gerente de banco',
+  corretor_seguros: 'Corretor de seguros', back_office: 'Back office', nao_atuo: 'Não atuo', outro: 'Outro'};
+const HUB_PERFIL_TXT = {'consultor de investimento': 'Consultor de investimento', 'consultor de investimentos': 'Consultor de investimento',
+  'assessor de investimento': 'Assessor de investimento', 'assessor de investimentos': 'Assessor de investimento', 'gerente de banco': 'Gerente de banco',
+  'corretor de seguros': 'Corretor de seguros', 'back office': 'Back office', 'não atuo': 'Não atuo'};
+const hubPerfil = v => { if (!v) return 'Não informado'; if (HUB_PERFIL[v]) return HUB_PERFIL[v];
+  const s = String(v).trim().toLowerCase(); return HUB_PERFIL_TXT[s] || 'Outro'; };
+const hubPerfilOrig = v => { const o = hubPerfil(v); return v && !HUB_PERFIL[v] && o === 'Outro' ? `Outro (${v})` : o; };
 const hubPL = v => v == null || v <= 0 ? 'Não tem carteira / não informou' : v < 1e6 ? 'Abaixo de R$ 1 mi' : v <= 1e7 ? 'R$ 1 mi a R$ 10 mi' : v <= 5e7 ? 'R$ 10 mi a R$ 50 mi' : v <= 1e8 ? 'R$ 50 mi a R$ 100 mi' : 'Acima de R$ 100 mi';
 const HUB_PL_ORD = ['Não tem carteira / não informou', 'Abaixo de R$ 1 mi', 'R$ 1 mi a R$ 10 mi', 'R$ 10 mi a R$ 50 mi', 'R$ 50 mi a R$ 100 mi', 'Acima de R$ 100 mi'];
 const hubAnos = v => v == null || v === '' ? 'Não informado' : +v <= 2 ? 'Até 2 anos' : +v <= 5 ? '3 a 5 anos' : +v <= 10 ? '6 a 10 anos' : +v <= 20 ? '11 a 20 anos' : 'Mais de 20 anos';
@@ -4535,7 +4543,7 @@ function viewMPHub() {
     return arr.length ? hbars(arr.map(([k, x]) => ({key: k, label: k, v: x.v, v2: x.v2, extra: pct(x.v + x.v2, c.base.length), tip: `${k}\nUsuários: ${x.v + x.v2}\nAcessaram nos últimos 30 dias: ${x.v}`}))) : emptyBox('Sem usuários no período'); };
   const leg = 'Verde = acessou nos últimos 30 dias · cinza = não acessou';
   h += `<div class="g g3 mt"><div class="card"><div class="ch"><div><h3>Por tipo de usuário</h3><p>${leg}</p></div></div>${dist(u => HUB_ROLE[u[HU.role]] || u[HU.role] || '–')}</div>
-    <div class="card"><div class="ch"><div><h3>Por perfil profissional</h3><p>Informado no cadastro</p></div></div>${dist(u => hubPerfil(u[HU.perfil]))}</div>
+    <div class="card"><div class="ch"><div><h3>Por perfil profissional</h3><p>Opções do formulário de cadastro</p></div></div>${dist(u => hubPerfil(u[HU.perfil]))}</div>
     <div class="card"><div class="ch"><div><h3>Por estado</h3><p>UF informada no cadastro</p></div></div>${dist(u => u[HU.uf] || 'Não informado')}</div></div>`;
   h += `<div class="g g3 mt"><div class="card"><div class="ch"><div><h3>Por patrimônio sob gestão (PL)</h3><p>Faixa do PL aproximado informado</p></div></div>${dist(u => hubPL(u[HU.pl]), HUB_PL_ORD)}</div>
     <div class="card"><div class="ch"><div><h3>Por tempo de mercado</h3><p>Anos de atuação informados</p></div></div>${dist(u => hubAnos(u[HU.anos]), HUB_ANOS_ORD)}</div>
@@ -5665,7 +5673,7 @@ function openHubDrawer(id) {
     ['Último acesso', l ? `${fDay(l.slice(0, 10))} às ${l.slice(11, 16)}<br><span class="muted">${hubHa(l, H.extraido_em)}</span>` : '<span class="muted">nunca acessou</span>'],
     ['Situação', `<span class="mpk ${s2[1]}">${s2[0]}</span>`],
     ['Tipo de usuário', ESC(HUB_ROLE[u[HU.role]] || u[HU.role] || '–')],
-    ['Perfil profissional', ESC(hubPerfil(u[HU.perfil]))],
+    ['Perfil profissional', ESC(hubPerfilOrig(u[HU.perfil]))],
     ['Cidade / UF', ESC([u[HU.cid], u[HU.uf]].filter(Boolean).join(' / ') || '–')],
     ['Empresa', ESC(u[HU.emp] || '–')],
     ['Escritório', ESC(u[12] || '–')],
