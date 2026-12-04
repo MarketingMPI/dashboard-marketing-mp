@@ -214,7 +214,7 @@ details.dvk:not([open]){padding-top:12px;padding-bottom:12px}details.dvk:not([op
 .igh h3{margin:0;font-size:18px;color:var(--prof)}.igh p{margin:2px 0 0;color:var(--cinza);font-size:13px}.igl{margin-left:auto;font-size:12.5px;font-weight:600;text-decoration:none}
 .igdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}.igdot.lg{width:14px;height:14px;margin:0}
 .igv{font-size:11px;font-weight:600;border-radius:99px;padding:1px 6px;margin-left:4px;white-space:nowrap}.igv.pos{background:#e3f3ea;color:#0b6b3a}.igv.neg{background:#fbe9e6;color:#a3362a}
-table.t.igc td,table.t.igc th{white-space:nowrap}
+table.t.igc td,table.t.igc th{white-space:nowrap}table.t.igc tr.igcat td{background:#f3f7f5;padding:9px 16px 7px;border-top:1px solid var(--borda,#e3e9e6)}table.t.igc tr.igcat b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#00503c}table.t.igc tr.igcat span{margin-left:10px;font-size:12px;color:var(--cinza)}table.t.igc tr.igcat:hover td{background:#f3f7f5}
 .igf>div{padding:10px 0;border-bottom:1px solid #edf1ef}.igf>div:last-child{border-bottom:0}.igfh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-size:13.5px}
 .igfg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.igfg span{background:#f7faf8;border-radius:8px;padding:6px 9px;font-size:11px;color:var(--cinza)}.igfg b{display:block;font-size:15px;color:var(--txt)}
 ul.igi{margin:0;padding:0;list-style:none}ul.igi li{position:relative;padding:8px 0 8px 22px;border-bottom:1px solid #edf1ef;font-size:13px;line-height:1.45;color:#33413b}ul.igi li:last-child{border-bottom:0}
@@ -4910,6 +4910,8 @@ function viewInstagram() {
     const parcial = lab === 'Novos seguidores' && v != null && c.novos_cobertura < 99.5;
     const dif = abs && fv(c) != null && fv(p) != null ? `<div class="igd">${sinal(fv(c) - fv(p), fmt)} vs ${fmt(fv(p))}</div>` : '';
     return `<td class="num"><b>${v == null ? '–' : fmt(v)}</b>${parcial ? '<sup class="mut" title="só os últimos 30 dias">*</sup>' : ''} ${igVar(fv(c), fv(p))}${dif}${mk && mkOk(c) ? igMetaPer(c.user, mk, v, fmt) : ''}</td>`; }).join('') + '</tr>';
+  // Comparativo em categorias (04/12/2026, pedido do usuário): Produção → Atração → Retenção → Engajamento
+  const catRow = (nome, desc) => `<tr class="igcat"><td colspan="${ig.contas.length + 1}"><b>${nome}</b><span>${desc}</span></td></tr>`;
   const AVISO = {org: 'Somente resultados <b>orgânicos</b>: visualizações, alcance e interações vindas de anúncios pagos ficam de fora.',
     ads: 'Somente o que veio de <b>anúncios pagos</b> (impulsionamentos e anúncios exibidos com o perfil). Seguidores, cliques na bio e os números dos posts não mudam.',
     tot: '<b>Orgânico + anúncios</b>: totais do perfil, como aparecem no Instagram. Seguidores, cliques na bio e os números dos posts não mudam.'};
@@ -4924,15 +4926,22 @@ function viewInstagram() {
     ig.contas.map(c => `<button type="button" data-igp="${ESC(c.id)}" class="${selP === c.id ? 'on' : ''}" data-tip="${ESC(`${c.nome} · ver todos os dados do perfil`)}"><span class="igav" style="background:${IG_COR[c.user] || '#00503c'}">${igFoto(c) ? `<img src="${igFoto(c)}" alt="">` : ini(c.user)}<i>${ICO_IG}</i></span><span class="igmt"><b>@${ESC(c.user)}</b><small>${fN(c.seguidores_hoje)} seguidores</small></span></button>`).join('') + `</nav>`;
   if (!selP) h += `<div class="card np"><div class="ch"><div><h3>Comparativo dos perfis</h3><p>${MN} · valores no período e variação em relação ao período anterior</p></div></div><div class="tw"><table class="t igc"><thead><tr><th></th>` +
     ig.contas.map(c => `<th class="num"><span class="igdot" style="background:${IG_COR[c.user] || '#00503c'}"></span>@${ESC(c.user)}</th>`).join('') + `</tr></thead><tbody>` +
-    row('Seguidores', c => c.seguidores_fim ?? c.seguidores_hoje, fN, 'Seguidores no último dia do período, comparados com o último dia do período anterior. Reconstruído dia a dia pelo saldo informado pela Meta (começaram a seguir − deixaram de seguir).', c => c.seguidores_fim, true) +
-    row('Saldo de seguidores', c => igSaldo(c), fSaldo, 'Novos seguidores − deixaram de seguir no período', () => null, false, 'saldo_seguidores') +
-    row('Visualizações', c => c.views, fN, '', undefined, false, 'views') + row('Alcance médio por dia', c => c.alcance_medio_dia == null ? null : Math.round(c.alcance_medio_dia), fN, 'Média diária de contas alcançadas. A variação usa o valor sem arredondar.', c => c.alcance_medio_dia) +
-    row('Interações', c => c.interacoes) + row(org ? 'Visualizações de stories' : 'Visualizações de stories (orgânico)', c => c.views_stories) +
+    catRow('Produção', 'o que o perfil publicou') +
     row('Posts publicados', c => c.posts, fN, 'Posts e reels do período, incluindo collabs aceitos em posts de outro perfil nosso (como o Meta Business Suite conta)', undefined, false, 'posts') +
     row('Stories publicados', c => c.stories_publicados, fN, 'Stories publicados no período (o painel registra stories desde 04/11/2026; antes disso, só o total do ano importado do Business Suite)', () => null, false, 'stories_publicados', c => c.stories_pub_completo) +
+    catRow('Atração', 'quantas pessoas o conteúdo alcança e traz para o perfil') +
+    row('Visualizações', c => c.views, fN, '', undefined, false, 'views') +
+    row('Alcance médio por dia', c => c.alcance_medio_dia == null ? null : Math.round(c.alcance_medio_dia), fN, 'Média diária de contas alcançadas. A variação usa o valor sem arredondar.', c => c.alcance_medio_dia) +
     row('Visualizações por post', c => c.views_por_post == null ? null : Math.round(c.views_por_post)) +
-    row('Taxa de engajamento dos posts', c => c.engajamento_posts, fP, '', undefined, false, 'engajamento_posts') + row('Novos seguidores', c => c.novos_seguidores, fN, 'Contas que começaram a seguir o perfil no período', c => c.novos_cobertura >= 99.5 ? c.novos_seguidores : null, true, 'novos_seguidores') +
+    row(org ? 'Visualizações de stories' : 'Visualizações de stories (orgânico)', c => c.views_stories) +
+    row('Novos seguidores', c => c.novos_seguidores, fN, 'Contas que começaram a seguir o perfil no período', c => c.novos_cobertura >= 99.5 ? c.novos_seguidores : null, true, 'novos_seguidores') +
+    catRow('Retenção', 'quem fica no perfil') +
+    row('Seguidores', c => c.seguidores_fim ?? c.seguidores_hoje, fN, 'Seguidores no último dia do período, comparados com o último dia do período anterior. Reconstruído dia a dia pelo saldo informado pela Meta (começaram a seguir − deixaram de seguir).', c => c.seguidores_fim, true) +
+    row('Saldo de seguidores', c => igSaldo(c), fSaldo, 'Novos seguidores − deixaram de seguir no período', () => null, false, 'saldo_seguidores') +
     row('Deixaram de seguir', c => c.deixaram_de_seguir, fN, 'Contas que deixaram de seguir (ou saíram do Instagram) no período', c => c.deixaram_de_seguir, true) +
+    catRow('Engajamento', 'quem interage com o conteúdo') +
+    row('Interações', c => c.interacoes) +
+    row('Taxa de engajamento dos posts', c => c.engajamento_posts, fP, '', undefined, false, 'engajamento_posts') +
     row('Cliques no link da bio', c => c.cliques_site, fN, 'Toques no link que aparece no perfil, abaixo da bio (não inclui links de stories nem de anúncios)', undefined, false, 'cliques_site') + `</tbody></table></div><p class="mut" style="font-size:12px;margin:8px 16px 14px">Clique no ícone de um perfil, acima, para ver todos os dados dele.</p></div>`;
   // ---- bloco do perfil escolhido no menu
   const vw = document.getElementById('view').clientWidth || 900;
