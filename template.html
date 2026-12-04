@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.meupatrimonio.com https://*.cdninstagram.com https://*.fbcdn.net; font-src 'self'; connect-src https://api.github.com https://cxbgpbibbxfhvdfhyvpx.supabase.co https://www.meupatrimonio.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.meupatrimonio.com https://*.cdninstagram.com https://*.fbcdn.net https://i.ytimg.com; font-src 'self'; connect-src https://api.github.com https://cxbgpbibbxfhvdfhyvpx.supabase.co https://www.meupatrimonio.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Painel Operacional · Meu Patrimônio</title>
 <script>if (location.hostname === 'marketingmpi.github.io') location.replace('https://painelmkt.meupatrimonio.com/' + location.search + location.hash);</script>
@@ -937,7 +937,7 @@ table.t tr.tot td{background:#f8f9f9;border-top:1px solid var(--border)}
 .mpmc-l{display:flex;flex-direction:column;gap:3px;font-size:13px;border-top:1px solid var(--linha);padding-top:8px}
 .mt-i.main .mpmc-l{border-color:rgba(255,255,255,.25)}
 #igprev{position:fixed;z-index:91;pointer-events:none;display:none;width:260px;background:#fff;border:1px solid #e3e8e6;border-radius:12px;padding:8px;box-shadow:0 14px 36px rgba(0,0,0,.22)}
-#igprev.on{display:block}
+#igprev.on{display:block}#igprev.yt{width:340px}#igprev.yt img{aspect-ratio:16/9;max-height:none}
 #igprev img{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:8px;background:#f1f4f3}
 #igprev .igpv-c{font-size:12px;color:#69727d;margin-top:6px}
 #igprev .igpv-na{font-size:12px;color:#69727d;padding:24px 8px;text-align:center}
@@ -5102,7 +5102,8 @@ function viewYouTube() {
   }
   // tabelas
   const lnk = v => `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener noreferrer"><b>${ESC(v.titulo || v.id)}</b></a>`;
-  const tr = v => `<tr><td class="wrap" style="min-width:280px;max-width:460px">${lnk(v)}</td><td>${v.publicado ? fDay(v.publicado) : '–'}</td><td class="num">${fHMS(v.duracao)}</td><td class="num b">${fN(v.views)}</td><td class="num">${f1(v.horas)}</td><td class="num">${v.inscritos > 0 ? '+' : ''}${fN(v.inscritos)}</td>${api ? `<td class="num">${fN(v.curtidas)}</td><td class="num">${fN(v.comentarios)}</td>` : `<td class="num">${fN(v.impressoes)}</td><td class="num">${fP(v.ctr)}</td>`}<td class="num">${fHMS(v.dur_media)}</td><td class="num">${fP(v.pct_visto)}</td>${api ? `<td class="num">${fN(v.views_total)}</td>` : ''}</tr>`;
+  const ytPrev = v => /^[\w-]{6,20}$/.test(v.id || '') ? ` data-igprev="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" data-igyt="1" data-igleg="${ESC(`${v.publicado ? 'Publicado em ' + fDay(v.publicado) + ' · ' : ''}${fHMS(v.duracao)}`)}"` : '';
+  const tr = v => `<tr><td class="wrap" style="min-width:280px;max-width:460px"${ytPrev(v)}>${lnk(v)}</td><td>${v.publicado ? fDay(v.publicado) : '–'}</td><td class="num">${fHMS(v.duracao)}</td><td class="num b">${fN(v.views)}</td><td class="num">${f1(v.horas)}</td><td class="num">${v.inscritos > 0 ? '+' : ''}${fN(v.inscritos)}</td>${api ? `<td class="num">${fN(v.curtidas)}</td><td class="num">${fN(v.comentarios)}</td>` : `<td class="num">${fN(v.impressoes)}</td><td class="num">${fP(v.ctr)}</td>`}<td class="num">${fHMS(v.dur_media)}</td><td class="num">${fP(v.pct_visto)}</td>${api ? `<td class="num">${fN(v.views_total)}</td>` : ''}</tr>`;
   const head = `<thead><tr><th>Vídeo</th><th>Publicado</th><th class="num">Duração</th><th class="num">Visualizações</th><th class="num">Horas</th><th class="num">Inscritos</th>${api ? '<th class="num">Curtidas</th><th class="num">Comentários</th>' : '<th class="num">Impressões</th><th class="num">Cliques</th>'}<th class="num">Duração média</th><th class="num">% assistido</th>${api ? '<th class="num" data-tip="Visualizações desde a publicação, até hoje">Total na história</th>' : ''}</tr></thead>`;
   const vazio = `<tr><td colspan="${api ? 11 : 10}">Nenhum vídeo publicado entre ${fDay(S.de)} e ${fDay(S.ate)}.${depois}</td></tr>`;
   const top = noFiltro.slice().sort((a, b) => b.views - a.views || b.horas - a.horas).slice(0, 5);
@@ -6866,7 +6867,7 @@ function bindEvents() {
     const el = ev.target.closest('[data-igprev]');
     if (!el) { if (prevEl) { prevEl = null; prevBox.classList.remove('on'); } return; }
     if (el === prevEl) return;
-    prevEl = el; prevBox.textContent = '';
+    prevEl = el; prevBox.textContent = ''; prevBox.classList.toggle('yt', !!el.dataset.igyt);
     const im = document.createElement('img'); im.referrerPolicy = 'no-referrer'; im.alt = '';
     im.onerror = () => { im.remove(); const s = document.createElement('div'); s.className = 'igpv-na'; s.textContent = 'Prévia indisponível agora (o link da imagem renova na próxima atualização)'; prevBox.insertBefore(s, prevBox.firstChild); };
     im.src = el.dataset.igprev; prevBox.appendChild(im);
