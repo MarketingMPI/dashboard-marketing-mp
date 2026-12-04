@@ -77,6 +77,7 @@ python painel.py refresh     # pede uma atualização à nuvem (mesmo efeito do 
 
 python painel.py mphub-import  <arquivo.json>   # fotografia dos usuários do MP HUB -> fontes/mphub.enc.json
 python painel.py youtube-import <export.zip>    # exportação do YouTube Studio -> fontes/youtube.enc.json
+python painel.py youtube-auth <token.json>      # autorização OAuth do YouTube (somente leitura) -> fontes/youtube_oauth.enc.json
 ```
 
 Auditoria e testes:
@@ -103,7 +104,7 @@ Nunca versionados. Na nuvem vêm dos **Secrets do repositório**; localmente, de
 | `DISPATCH_TOKEN` | botão "Atualizar agora" (vai dentro do conteúdo cifrado) |
 | `META_ACCESS_TOKEN` | Meta Ads e Instagram |
 | `KIWIFY_CLIENT_ID` / `KIWIFY_CLIENT_SECRET` / `KIWIFY_ACCOUNT_ID` | vendas MP PRO |
-| `YT_CLIENT_ID` / `YT_CLIENT_SECRET` / `YT_REFRESH_TOKEN` | YouTube (OAuth somente leitura: `youtube.readonly` + `yt-analytics.readonly`) |
+| `YT_CLIENT_ID` / `YT_CLIENT_SECRET` / `YT_REFRESH_TOKEN` | opcional: YouTube por variável. Sem elas, a autorização vem de `fontes/youtube_oauth.enc.json` (cifrada com a `PAINEL_SENHA`; gravar/renovar com `python painel.py youtube-auth <token.json>`). OAuth somente leitura: `youtube.readonly` + `yt-analytics.readonly` |
 
 Opcionais: `YT_FORCAR=1` (relê o YouTube fora do horário), `PIPEDRIVE_FORCAR=1` (força a leitura do Pipedrive), `IG_BACKFILL`, `IG_POSTS` (ritmo do backfill do Instagram).
 

@@ -1735,8 +1735,23 @@ def _iso_dur(s):
     return d * 86400 + h * 3600 + mi * 60 + se
 
 
+YT_OAUTH_ENC = ROOT / "fontes" / "youtube_oauth.enc.json"      # autorização OAuth CIFRADA (como o ga4_sa.enc.json)
+
+
+def yt_oauth_import(arq):
+    """`python painel.py youtube-auth <token.json>`: guarda client_id/secret/refresh_token cifrados em fontes/."""
+    t = json.loads(pathlib.Path(arq).read_text(encoding="utf-8"))
+    mini = {k: t[k] for k in ("client_id", "client_secret", "refresh_token")}
+    YT_OAUTH_ENC.parent.mkdir(exist_ok=True)
+    YT_OAUTH_ENC.write_bytes(crypt("enc", json.dumps(mini).encode("utf-8")))
+    return "autorização do YouTube gravada (cifrada)"
+
+
 def yt_token():
     cid, sec, rt = env("YT_CLIENT_ID"), env("YT_CLIENT_SECRET"), env("YT_REFRESH_TOKEN")
+    if not (cid and sec and rt) and YT_OAUTH_ENC.exists():
+        t = json.loads(crypt("dec", YT_OAUTH_ENC.read_bytes()))
+        cid, sec, rt = t["client_id"], t["client_secret"], t["refresh_token"]
     if not (cid and sec and rt): return None
     body = urllib.parse.urlencode({"client_id": cid, "client_secret": sec, "refresh_token": rt, "grant_type": "refresh_token"}).encode()
     return json.loads(urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", data=body), timeout=60).read())["access_token"]
@@ -1770,7 +1785,7 @@ def sync_youtube(old):
         return old
     try:
         tok = yt_token()
-        if not tok: return {**old, "erro": "sem a autorização do YouTube (segredos YT_*)"}
+        if not tok: return {**old, "erro": "sem a autorização do YouTube (fontes/youtube_oauth.enc.json)"}
         ch = (yt_get(tok, YT_DATA + "channels", part="snippet,statistics,contentDetails", id=YT_CANAL_ID).get("items") or [None])[0]
         if not ch: raise RuntimeError("canal não encontrado")
         criado = ch["snippet"]["publishedAt"][:10]
@@ -2206,6 +2221,7 @@ if __name__ == "__main__":
     elif cmd == "youtube-import": print("ok", youtube_import(sys.argv[2]))
     elif cmd == "ig-bs-import": print("ok", ig_bs_import(sys.argv[2], sys.argv[3:]))
     elif cmd == "youtube-dias": print("ok", youtube_dias_import(sys.argv[2]))
+    elif cmd == "youtube-auth": print("ok", yt_oauth_import(sys.argv[2]))
     elif cmd == "dev": print("ok", build_dev(sys.argv[2] if len(sys.argv) > 2 else None))
     elif cmd in ("refresh", "publish"): refresh()
     else: sys.exit(__doc__)
