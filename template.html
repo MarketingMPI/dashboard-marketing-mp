@@ -937,7 +937,7 @@ table.t tr.tot td{background:#f8f9f9;border-top:1px solid var(--border)}
 .mpmc-l{display:flex;flex-direction:column;gap:3px;font-size:13px;border-top:1px solid var(--linha);padding-top:8px}
 .mt-i.main .mpmc-l{border-color:rgba(255,255,255,.25)}
 #igprev{position:fixed;z-index:91;pointer-events:none;display:none;width:260px;background:#fff;border:1px solid #e3e8e6;border-radius:12px;padding:8px;box-shadow:0 14px 36px rgba(0,0,0,.22)}
-#igprev.on{display:block}#igprev.yt{width:340px}#igprev.yt img{aspect-ratio:16/9;max-height:none}
+.ytf{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}.ytf-c{border:1px solid #e3e8e6;border-left:4px solid #00503c;border-radius:10px;padding:10px 12px}.ytf-c.sh{border-left-color:#c4302b}.ytf-t{font-size:12.5px;font-weight:600;color:#33413b}.ytf-n{display:flex;gap:18px;margin-top:6px}.ytf-n b{display:block;font-size:22px;line-height:1.1;color:#1c1c1c}.ytf-n span{font-size:11.5px;color:var(--cinza)}.ytf-s{margin-top:6px;font-size:11.5px;color:var(--cinza)}#igprev.on{display:block}#igprev.yt{width:340px}#igprev.yt img{aspect-ratio:16/9;max-height:none}
 #igprev img{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:8px;background:#f1f4f3}
 #igprev .igpv-c{font-size:12px;color:#69727d;margin-top:6px}
 #igprev .igpv-na{font-size:12px;color:#69727d;padding:24px 8px;text-align:center}
@@ -5087,12 +5087,17 @@ function viewYouTube() {
   const formatoF = [grpF('Longos (+3 min)', noFiltro.filter(v => !curto(v))), grpF('Shorts (até 3 min)', noFiltro.filter(curto))];
   const acum = `visualizações acumuladas de ${arq}`;
   const depois = S.ate > Y.ate ? ` Vídeos publicados depois de ${fDM(Y.ate)} entram na próxima exportação.` : '';
-  const fmt = formatoF.map(x => ({label: x.nome, v: x.views, extra: `${x.videos} vídeos · ${fN(Math.round(x.horas))} h`, tip: `${x.nome}\nVídeos com visualização: ${x.videos}\nVisualizações: ${fN(x.views)}\nHoras: ${fN(Math.round(x.horas))}\nInscritos: ${fN(x.inscritos)}\nTaxa de cliques: ${fP(x.ctr)}`}));
+  // 04/12/2026 (pedido do usuário): cada formato mostra a QUANTIDADE de vídeos e o TOTAL de visualizações, lado a lado
+  const totV = formatoF.reduce((a, x) => a + x.views, 0);
+  const fmtHtml = `<div class="ytf">${formatoF.map((x, i) => `<div class="ytf-c${i ? ' sh' : ''}" data-tip="${ESC(`${x.nome}\nVídeos publicados: ${x.videos}\nVisualizações: ${fN(x.views)}\nHoras assistidas: ${fN(Math.round(x.horas))}\nInscritos: ${fN(x.inscritos)}\nTaxa de cliques: ${fP(x.ctr)}`)}">
+      <div class="ytf-t">${x.nome}</div>
+      <div class="ytf-n"><div><b>${fN(x.videos)}</b><span>${x.videos === 1 ? 'vídeo' : 'vídeos'}</span></div><div><b>${fN(x.views)}</b><span>${x.views === 1 ? 'visualização' : 'visualizações'}</span></div></div>
+      <div class="ytf-s">${fP(pctOf(x.views, totV))} das visualizações · ${fN(Math.round(x.horas))} h assistidas</div></div>`).join('')}</div>`;
   const ori = c.origem.map(x => ({label: x.nome, v: x.views, extra: `${x.videos} vídeos · ${fP(pctOf(x.views, c.soma.views))}`, tip: `${x.nome}\nVídeos: ${x.videos}\nVisualizações: ${fN(x.views)}\nInscritos: ${fN(x.inscritos)}`}));
   const ano = c.anos.map(([k, v]) => ({label: k === 'Sem data' ? k : `Publicados em ${k}`, v, extra: fP(pctOf(v, c.soma.views)), tip: `${k}: ${fN(v)} visualizações`}));
   h += `<div class="g g32 mt"><div class="card"><div class="ch"><div><h3>Visualizações por dia</h3><p>Barras = visualizações (eixo esquerdo) · linha = duração média (eixo direito)</p></div>
       <div class="lg"><span><i style="background:#c4302b"></i>Visualizações</span><span><i style="background:#c98a1b"></i>Duração média</span></div></div>${ds.length ? `<div class="svgc"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg></div>` : emptyBox('Sem dados diários no período', `Os dados vão de ${fDay(P ? P.ini : Y.de)} a ${fDay(P ? P.fim : Y.ate)}.`)}</div>
-    <div class="card"><div class="ch"><div><h3>Vídeos publicados no período, por formato</h3><p>${fN(noFiltro.length)} vídeos · ${acum}</p></div></div>${noFiltro.length ? hbars(fmt) : emptyBox('Nenhum vídeo publicado no período', 'Ajuste o filtro de datas no topo.')}
+    <div class="card"><div class="ch"><div><h3>Vídeos publicados no período, por formato</h3><p>${fN(noFiltro.length)} vídeos · ${acum}</p></div></div>${noFiltro.length ? fmtHtml : emptyBox('Nenhum vídeo publicado no período', 'Ajuste o filtro de datas no topo.')}
       <div class="ch mt"><div><h3>Conteúdo novo × catálogo</h3><p>Pela data de publicação · ${arq}</p></div></div>${hbars(ori)}
       <div class="ch mt"><div><h3>Ano de publicação</h3><p>De quando são os vídeos assistidos · ${arq}</p></div></div>${hbars(ano)}</div></div>`;
   if ((Y.origens || []).length || (Y.formatos || []).length) {
