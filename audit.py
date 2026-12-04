@@ -614,7 +614,7 @@ def ig_bloco(ds, M):
     soma = lambda k: sum(max(0, r[M[k]] or 0) for r in ds)
     v = [r[M["reach"]] for r in ds if r[M["reach"]] is not None]
     return {"views": soma("views"), "interacoes": soma("inter"), "curtidas": soma("likes"), "comentarios": soma("comments"),
-            "compartilhamentos": soma("shares"), "salvamentos": soma("saves"), "alcance_medio_dia": sum(v) / len(v) if v else None,
+            "compartilhamentos": soma("shares"), "salvamentos": soma("saves"), "alcance_medio_dia": sum(v) if v else None,   # 04/12/2026: soma do período
             "serie": [[r[0], r[M["views"]] or 0, r[M["reach"]] or 0, r[M["inter"]] or 0] for r in ds]}
 
 
@@ -677,7 +677,7 @@ def instagram(IGP, f, agora_day):
             "dias_com_dados": len(ds), "dias_periodo": n_dias,
             "views": soma("views"), "interacoes": soma("inter"), "curtidas": soma("likes"), "comentarios": soma("comments"),
             "compartilhamentos": soma("shares"), "salvamentos": soma("saves"), "cliques_link": soma("link"),
-            "cliques_site": soma("web"), "views_stories": soma("story"), "views_anuncios": soma("ads_views"), "alcance_medio_dia": media("reach"),
+            "cliques_site": soma("web"), "views_stories": soma("story"), "views_anuncios": soma("ads_views"), "alcance_medio_dia": (lambda v: sum(v) if v else None)([r[IGD["reach"]] for r in ds if r[IGD["reach"]] is not None]),   # 04/12/2026: soma do período
             "novos_seguidores": sum(r[IGD["novos"]] for r in nv) if nv else None,
             "novos_cobertura": len(nv) / len(ds) * 100 if ds else None,
             "deixaram_de_seguir": sum(r[IGD["saiu"]] or 0 for r in ds) if any(r[IGD["saiu"]] is not None for r in ds) else None,

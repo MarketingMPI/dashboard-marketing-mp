@@ -1665,7 +1665,7 @@ function igBloco(ds, M) {
   const soma = k => ds.reduce((a, r) => a + Math.max(0, r[M[k]] || 0), 0);   // a Meta devolve líquido (descurtidas) e pode vir -1 no dia
   const v = ds.filter(r => r[M.reach] != null).map(r => r[M.reach]);
   return {views: soma('views'), interacoes: soma('inter'), curtidas: soma('likes'), comentarios: soma('comments'), compartilhamentos: soma('shares'),
-    salvamentos: soma('saves'), alcance_medio_dia: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null,
+    salvamentos: soma('saves'), alcance_medio_dia: v.length ? v.reduce((a, b) => a + b, 0) : null,   // 04/12/2026: soma do período
     serie: ds.map(r => [r[0], r[M.views] || 0, r[M.reach] || 0, r[M.inter] || 0])};
 }
 function computeIG(IG, f, agoraDay) {
@@ -1713,7 +1713,7 @@ function computeIG(IG, f, agoraDay) {
       dias_com_dados: ds.length, dias_periodo: nDias,
       views: soma('views'), interacoes: soma('inter'), curtidas: soma('likes'), comentarios: soma('comments'), compartilhamentos: soma('shares'),
       salvamentos: soma('saves'), cliques_link: soma('link'), cliques_site: soma('web'),
-      views_stories: soma('story'), views_anuncios: soma('ads_views'), alcance_medio_dia: media('reach'),
+      views_stories: soma('story'), views_anuncios: soma('ads_views'), alcance_medio_dia: (v => v.length ? v.reduce((a, b) => a + b, 0) : null)(ds.filter(r => r[IGD.reach] != null).map(r => r[IGD.reach])),   // 04/12/2026: soma do período (nome antigo mantido)
       novos_seguidores: nv.length ? nv.reduce((a, r) => a + r[IGD.novos], 0) : null, novos_cobertura: ds.length ? nv.length / ds.length * 100 : null,
       deixaram_de_seguir: ds.some(r => r[IGD.saiu] != null) ? ds.reduce((a, r) => a + (r[IGD.saiu] || 0), 0) : null,
       seguidores_inicio: segIni, seguidores_fim: segFim, crescimento: segIni != null && segFim != null ? segFim - segIni : null,
@@ -4616,7 +4616,7 @@ function igChart(serie, width, cor) {
 function igInsights(c, p) {
   const out = [], pc = (a, b) => b ? (a - b) / Math.abs(b) * 100 : null, sgn = v => (v > 0 ? 'subiram' : 'caíram'), abs = v => nf1.format(Math.abs(v)) + '%';
   const vv = pc(c.views, p.views); if (vv != null && Math.abs(vv) >= 5) out.push([vv > 0 ? 'pos' : 'neg', `Visualizações ${sgn(vv)} <b>${abs(vv)}</b> (${fN(c.views)} contra ${fN(p.views)} no período anterior).`]);
-  const ar = pc(c.alcance_medio_dia, p.alcance_medio_dia); if (ar != null && Math.abs(ar) >= 5) out.push([ar > 0 ? 'pos' : 'neg', `Alcance médio por dia ${ar > 0 ? 'cresceu' : 'diminuiu'} <b>${abs(ar)}</b> (${fN(Math.round(c.alcance_medio_dia))} contas/dia).`]);
+  const ar = pc(c.alcance_medio_dia, p.alcance_medio_dia); if (ar != null && Math.abs(ar) >= 5) out.push([ar > 0 ? 'pos' : 'neg', `Alcance no período ${ar > 0 ? 'cresceu' : 'diminuiu'} <b>${abs(ar)}</b> (${fN(Math.round(c.alcance_medio_dia))} contra ${fN(Math.round(p.alcance_medio_dia))} no período anterior).`]);
   const it = pc(c.interacoes, p.interacoes); if (it != null && Math.abs(it) >= 5) out.push([it > 0 ? 'pos' : 'neg', `Interações ${sgn(it)} <b>${abs(it)}</b>: ${fN(c.curtidas)} curtidas, ${fN(c.comentarios)} comentários, ${fN(c.compartilhamentos)} compartilhamentos e ${fN(c.salvamentos)} salvamentos.`]);
   if (c.posts !== p.posts) out.push([c.posts > p.posts ? 'pos' : 'neg', `Frequência: <b>${fN(c.posts)} ${c.posts === 1 ? 'post' : 'posts'}</b> no período, contra ${fN(p.posts)} no anterior.`]);
   else if (!c.posts) out.push(['neg', c.views_stories ? 'Nenhum post de feed ou reels no período: as visualizações vêm principalmente dos stories.' : 'Nenhum post publicado no período: os números vêm de conteúdos antigos.']);
@@ -4639,7 +4639,7 @@ const IGE_MET = [
   ['seguidores_fim', 'Seguidores', 'total no fim do período'], ['novos_seguidores', 'Novos seguidores', 'começaram a seguir no período'],
   ['deixaram_de_seguir', 'Deixaram de seguir', 'no período · subir é ruim'], ['saldo_seguidores', 'Saldo de seguidores', 'novos seguidores − deixaram de seguir no período'],
   ['engajamento_posts', 'Taxa de engajamento', 'interações ÷ alcance dos posts publicados no período'], ['views', 'Visualizações', 'soma do período'],
-  ['alcance_medio_dia', 'Alcance médio/dia', 'média diária de contas alcançadas'], ['interacoes', 'Interações', 'curtidas, comentários, compartilhamentos e salvamentos'],
+  ['alcance_medio_dia', 'Alcance', 'soma do alcance de cada dia do período'], ['interacoes', 'Interações', 'curtidas, comentários, compartilhamentos e salvamentos'],
   ['posts', 'Posts', 'posts e reels publicados, incluindo collabs'], ['stories_publicados', 'Stories', 'stories publicados no período'], ['cliques_site', 'Cliques no link', 'toques no link da bio']];
 /* 26/11/2026 (pedido do usuário): Evolução de cada perfil separada por categoria. */
 const IGE_GRUPOS = [
@@ -4931,7 +4931,7 @@ function viewInstagram() {
     row('Stories publicados', c => c.stories_publicados, fN, 'Stories publicados no período (o painel registra stories desde 04/11/2026; antes disso, só o total do ano importado do Business Suite)', () => null, false, 'stories_publicados', c => c.stories_pub_completo) +
     catRow('Atração', 'quantas pessoas o conteúdo alcança e traz para o perfil') +
     row('Visualizações', c => c.views, fN, '', undefined, false, 'views') +
-    row('Alcance médio por dia', c => c.alcance_medio_dia == null ? null : Math.round(c.alcance_medio_dia), fN, 'Média diária de contas alcançadas. A variação usa o valor sem arredondar.', c => c.alcance_medio_dia) +
+    row('Alcance no período', c => c.alcance_medio_dia == null ? null : Math.round(c.alcance_medio_dia), fN, 'Soma do alcance de cada dia do período escolhido no filtro de datas (a mesma pessoa alcançada em dias diferentes conta em cada dia).', c => c.alcance_medio_dia) +
     row('Visualizações por post', c => c.views_por_post == null ? null : Math.round(c.views_por_post)) +
     row(org ? 'Visualizações de stories' : 'Visualizações de stories (orgânico)', c => c.views_stories) +
     row('Novos seguidores', c => c.novos_seguidores, fN, 'Contas que começaram a seguir o perfil no período', c => c.novos_cobertura >= 99.5 ? c.novos_seguidores : null, true, 'novos_seguidores') +
@@ -4957,7 +4957,7 @@ function viewInstagram() {
         d: igDelta(c.seguidores_fim, p.seguidores_fim), extra: igSegNorte(c.user, c.seguidores_fim ?? c.seguidores_hoje) + igMetaPer(c.user, 'novos_seguidores', c.novos_seguidores, fN, 'novos: ') + igMetaPer(c.user, 'saldo_seguidores', igSaldo(c), fSaldo, 'saldo: '),
         tip: 'Total de seguidores no último dia do período. Embaixo, o saldo do período: quem começou a seguir menos quem deixou de seguir.'}),
       kpiCard({label: 'Visualizações', v: fN(c.views), sub: `${f1(c.dias_com_dados ? c.views / c.dias_com_dados : null)} por dia`, d: igDelta(c.views, p.views), extra: igMetaPer(c.user, 'views', c.views, fN), tip: org ? 'Vezes que posts, reels e stories do perfil foram vistos no período, SEM as visualizações de anúncios pagos' : modo === 'ads' ? 'Visualizações vindas de anúncios pagos no período' : 'Total de visualizações do perfil (orgânico + anúncios)'}),
-      kpiCard({label: 'Alcance médio por dia', v: fN(c.alcance_medio_dia == null ? null : Math.round(c.alcance_medio_dia)), sub: 'contas diferentes por dia', d: igDelta(c.alcance_medio_dia, p.alcance_medio_dia, x => fN(Math.round(x))), tip: `Média do alcance diário (${MN.toLowerCase()}). O alcance não se soma entre dias (a mesma pessoa conta em vários dias).`}),
+      kpiCard({label: 'Alcance no período', v: fN(c.alcance_medio_dia == null ? null : Math.round(c.alcance_medio_dia)), sub: `contas alcançadas · ${fN(c.dias_com_dados ? Math.round(c.alcance_medio_dia / c.dias_com_dados) : null)} por dia`, d: igDelta(c.alcance_medio_dia, p.alcance_medio_dia, x => fN(Math.round(x))), tip: `Soma do alcance de cada dia do período do filtro (${MN.toLowerCase()}). A mesma pessoa alcançada em dias diferentes conta em cada dia.`}),
       kpiCard({label: 'Interações', v: fN(c.interacoes), sub: `${fN(c.curtidas)} curtidas · ${fN(c.comentarios)} coment.`, d: igDelta(c.interacoes, p.interacoes), tip: `Curtidas, comentários, compartilhamentos e salvamentos no período (${MN.toLowerCase()})`}),
       kpiCard({label: 'Compart. e salvamentos', v: fN(c.compartilhamentos + c.salvamentos), sub: `${fN(c.compartilhamentos)} compart. · ${fN(c.salvamentos)} salvos`, d: igDelta(c.compartilhamentos + c.salvamentos, (p.compartilhamentos || 0) + (p.salvamentos || 0)), tip: 'Os sinais mais fortes de conteúdo relevante'}),
       kpiCard({label: 'Posts publicados', v: fN(c.posts), extra: igMetaPer(c.user, 'posts', c.posts, fN), sub: `${f1(c.dias_periodo ? c.posts / c.dias_periodo * 7 : null)} por semana${c.posts_colab ? ` · ${fN(c.posts_colab)} em collab` : ''}`, d: igDelta(c.posts, p.posts), tip: `Posts e reels publicados no período, como conta o Meta Business Suite: ${fN(c.posts_proprios)} do próprio perfil + ${fN(c.posts_colab)} em collab (post de outro perfil nosso em que este entrou como colaborador). Stories não entram. As médias por post usam só os posts do próprio perfil.`}),
