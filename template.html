@@ -5094,12 +5094,11 @@ function viewYouTube() {
       <div class="ytf-n"><div><b>${fN(x.videos)}</b><span>${x.videos === 1 ? 'vídeo' : 'vídeos'}</span></div><div><b>${fN(x.views)}</b><span>${x.views === 1 ? 'visualização' : 'visualizações'}</span></div></div>
       <div class="ytf-s">${fP(pctOf(x.views, totV))} das visualizações · ${fN(Math.round(x.horas))} h assistidas</div></div>`).join('')}</div>`;
   const ori = c.origem.map(x => ({label: x.nome, v: x.views, extra: `${x.videos} vídeos · ${fP(pctOf(x.views, c.soma.views))}`, tip: `${x.nome}\nVídeos: ${x.videos}\nVisualizações: ${fN(x.views)}\nInscritos: ${fN(x.inscritos)}`}));
-  const ano = c.anos.map(([k, v]) => ({label: k === 'Sem data' ? k : `Publicados em ${k}`, v, extra: fP(pctOf(v, c.soma.views)), tip: `${k}: ${fN(v)} visualizações`}));
   h += `<div class="g g32 mt"><div class="card"><div class="ch"><div><h3>Visualizações por dia</h3><p>Barras = visualizações (eixo esquerdo) · linha = duração média (eixo direito)</p></div>
       <div class="lg"><span><i style="background:#c4302b"></i>Visualizações</span><span><i style="background:#c98a1b"></i>Duração média</span></div></div>${ds.length ? `<div class="svgc"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg></div>` : emptyBox('Sem dados diários no período', `Os dados vão de ${fDay(P ? P.ini : Y.de)} a ${fDay(P ? P.fim : Y.ate)}.`)}</div>
     <div class="card"><div class="ch"><div><h3>Vídeos publicados no período, por formato</h3><p>${fN(noFiltro.length)} vídeos · ${acum}</p></div></div>${noFiltro.length ? fmtHtml : emptyBox('Nenhum vídeo publicado no período', 'Ajuste o filtro de datas no topo.')}
       <div class="ch mt"><div><h3>Conteúdo novo × catálogo</h3><p>Pela data de publicação · ${arq}</p></div></div>${hbars(ori)}
-      <div class="ch mt"><div><h3>Ano de publicação</h3><p>De quando são os vídeos assistidos · ${arq}</p></div></div>${hbars(ano)}</div></div>`;
+</div></div>`;   // "Ano de publicação" saiu (04/12/2026, pedido do usuário)
   if ((Y.origens || []).length || (Y.formatos || []).length) {
     const tv = a => a.reduce((x, r) => x + r[1], 0), bar = a => a.map(([nome, v, hr]) => ({label: nome, v, extra: `${fP(pctOf(v, tv(a)))} · ${fN(Math.round(hr))} h`, tip: `${nome}\nVisualizações: ${fN(v)}\nTempo de exibição: ${f1(hr)} h`}));
     h += `<div class="g g2 mt"><div class="card"><div class="ch"><div><h3>De onde vêm as visualizações</h3><p>Origem do tráfego · ${arq}</p></div></div>${hbars(bar(Y.origens || []))}</div>
