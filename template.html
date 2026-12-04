@@ -5009,7 +5009,7 @@ function ytCompute(Y) {
     impressoes: sum(arr, 'impressoes'), ctr: sum(arr, 'impressoes') ? arr.reduce((a, v) => a + (v.impressoes || 0) * (v.ctr || 0), 0) / sum(arr, 'impressoes') : null});
   const comViews = V.filter(v => v.views > 0);
   const anos = new Map(); for (const v of comViews) { const k = v.publicado ? v.publicado.slice(0, 4) : 'Sem data'; anos.set(k, (anos.get(k) || 0) + v.views); }
-  return {novos, comViews, formato: [grp('Longos (+3 min)', comViews.filter(v => !curto(v))), grp('Curtos (até 3 min)', comViews.filter(curto))],
+  return {novos, comViews, formato: [grp('Longos (+3 min)', comViews.filter(v => !curto(v))), grp('Shorts (até 3 min)', comViews.filter(curto))],
     origem: [grp('Novos no período', novos.filter(v => v.views > 0)), grp('Catálogo (antes)', comViews.filter(v => !novos.includes(v)))],
     anos: [...anos].sort((a, b) => a[0] < b[0] ? 1 : -1), soma: grp('soma', comViews)};
 }
@@ -5084,7 +5084,7 @@ function viewYouTube() {
   const curto = v => v.duracao != null && v.duracao <= 180, soma = (a, k) => a.reduce((x, v) => x + (v[k] || 0), 0);
   const grpF = (nome, a) => ({nome, videos: a.length, views: soma(a, 'views'), horas: soma(a, 'horas'), inscritos: soma(a, 'inscritos'),
     ctr: soma(a, 'impressoes') ? a.reduce((x, v) => x + (v.impressoes || 0) * (v.ctr || 0), 0) / soma(a, 'impressoes') : null});
-  const formatoF = [grpF('Longos (+3 min)', noFiltro.filter(v => !curto(v))), grpF('Curtos (até 3 min)', noFiltro.filter(curto))];
+  const formatoF = [grpF('Longos (+3 min)', noFiltro.filter(v => !curto(v))), grpF('Shorts (até 3 min)', noFiltro.filter(curto))];
   const acum = `visualizações acumuladas de ${arq}`;
   const depois = S.ate > Y.ate ? ` Vídeos publicados depois de ${fDM(Y.ate)} entram na próxima exportação.` : '';
   const fmt = formatoF.map(x => ({label: x.nome, v: x.views, extra: `${x.videos} vídeos · ${fN(Math.round(x.horas))} h`, tip: `${x.nome}\nVídeos com visualização: ${x.videos}\nVisualizações: ${fN(x.views)}\nHoras: ${fN(Math.round(x.horas))}\nInscritos: ${fN(x.inscritos)}\nTaxa de cliques: ${fP(x.ctr)}`}));
@@ -5114,7 +5114,7 @@ function viewYouTube() {
     ${api ? `<li><b>Fonte:</b> API oficial do YouTube (YouTube Analytics), canal ${ESC(Y.canal)}, lida todo dia às 7h. O YouTube consolida cada dia com 2 a 3 dias de atraso, então o último dia do painel é o último dia que o YouTube já fechou. A cada leitura a série inteira é relida, porque o YouTube revisa os dias recentes.</li>
     <li><b>Impressões, taxa de cliques e receita:</b> a API não libera esses números para quem administra o canal sem ser o dono. Eles aparecem só nos dias que vieram de exportações do YouTube Studio; nos períodos sem eles, os cards mostram curtidas, comentários e compartilhamentos.</li>` : `<li><b>Fonte:</b> exportação manual do YouTube Studio (aba Conteúdo), canal ${ESC(Y.canal)}. Para atualizar, exporte de novo e envie o arquivo .zip.</li>`}
     <li><b>Totais</b> (visualizações, horas, inscritos) são do canal inteiro. A soma vídeo a vídeo pode diferir um pouco: o YouTube desconta inscritos perdidos que não são atribuídos a um vídeo.</li>
-    <li><b>Formato:</b> vídeos de até 3 minutos são considerados curtos (Shorts); os demais, longos.</li>
+    <li><b>Formato:</b> vídeos de até 3 minutos são considerados Shorts; os demais, longos.</li>
     <li><b>Tabelas de vídeos:</b> usam a exportação por vídeo como banco e mostram os vídeos <b>publicados dentro do período do filtro</b>. Os números de cada vídeo (visualizações, horas, inscritos…) são o acumulado de ${arq}${api ? '; a coluna "Total na história" soma desde a publicação' : ', porque o YouTube Studio não exporta números por vídeo e por dia'}.</li>
     <li><b>Filtro de datas:</b> os cards usam a tabela do Studio agrupada por Data. "Últimos 28 dias" segue o padrão do YouTube Studio (28 dias fechados, até ontem). Duração média e taxa de cliques são médias ponderadas e batem com o total do Studio. Espectadores únicos e as tabelas de vídeos vêm da exportação por vídeo.</li>
     <li><b>Atualizar:</b> ${api ? 'automático, todo dia às 7h. Para trazer impressões e taxa de cliques de um período, exporte do Studio (Análises › Modo avançado › agrupar por Data › .csv) e envie o arquivo.' : 'no Studio, Análises › Modo avançado › agrupar por Data › exportar .csv, e envie os arquivos. Dias repetidos são substituídos pelos números mais recentes.'}</li></ul></details>`;
