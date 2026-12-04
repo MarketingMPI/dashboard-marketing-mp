@@ -1988,7 +1988,7 @@ const TABS = [
   {id: 'funil', nome: 'Funil / Mapa do CRM'}, {id: 'consultores', nome: 'Consultores'}];   // a página Offline fica na seção 'Offline' do menu (TABS_PG)   // Perdidos agora fica dentro do Lead a Lead (10/11/2026)
 // B2B: seções em construção (sem dados do Funil Alpha; filtros B2C ficam ocultos)
 const TABS_B2B = [{id: 'mppro', nome: 'MP PRO'}, {id: 'mphub', nome: 'Usuários MP HUB'}, {id: 'aplicacao', nome: 'Aplicação Direta'}];
-const TABS_RS = [{id: 'instagram', nome: 'Instagram'}, {id: 'youtube', nome: 'YouTube', off: 'Em breve: aguardando a conexão com a API do YouTube do Gabriel'}];
+const TABS_RS = [{id: 'instagram', nome: 'Instagram'}, {id: 'youtube', nome: 'YouTube'}];
 const TABS_CT = [{id: 'blog', nome: 'Blog'}];  // Conteúdo: publicação no blog do site
 const TABS_PG = [{id: 'offline', nome: 'Visão Macro'}, {id: 'eventos', nome: 'Eventos'}, {id: 'indicacoes', nome: 'Indique e Ganhe'}];   // 18/11/2026: página Eventos (blocos por evento saíram da Visão Macro)
    // seção 'Offline' do menu (13/11/2026): Visão Macro offline (IND/MFO/EVT) + Indique e Ganhe  // Programas: Indique e Ganhe (dados ao vivo do Supabase, alimentados pelo n8n)
@@ -4998,7 +4998,7 @@ function viewInstagram() {
   return h;
 }
 
-/* ---- Redes Sociais · YouTube (exportação do YouTube Studio; período fixo do arquivo) ---- */
+/* ---- Redes Sociais · YouTube (API do YouTube, coleta diária às 7h; impressões/cliques/receita das exportações do Studio) ---- */
 const fHMS = s => { if (s == null) return '–'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
 function ytCompute(Y) {
@@ -5015,7 +5015,7 @@ function ytCompute(Y) {
 }
 /* série diária (tabela do Studio agrupada por Data): [data, views, horas, duração média (s), receita, inscritos, impressões,
    taxa de cliques %, inscrições obtidas, perdidas, novos espectadores, recorrentes, vídeos publicados] */
-const YD = {views: 1, horas: 2, avd: 3, receita: 4, insc: 5, impr: 6, ctr: 7, ganhos: 8, perdas: 9, pub: 12};
+const YD = {views: 1, horas: 2, avd: 3, receita: 4, insc: 5, impr: 6, ctr: 7, ganhos: 8, perdas: 9, pub: 12, likes: 13, coment: 14, compart: 15};
 function ytPeriodo(Y, de, ate) {
   const dd = Y.diario || []; if (!dd.length) return null;
   const ini = dd[0][0], fim = dd[dd.length - 1][0], ds = dd.filter(r => r[0] >= de && r[0] <= ate), n = diffDays(de, ate) + 1;
@@ -5026,6 +5026,7 @@ function ytPeriodo(Y, de, ate) {
     // duração média e taxa de cliques: médias ponderadas (por visualização e por impressão) — batem com o total do YouTube Studio
     dur_media: views && todos(YD.avd) ? ds.reduce((x, r) => x + r[YD.views] * r[YD.avd], 0) / views : null,
     inscritos: sum(YD.insc), ganhos: sum(YD.ganhos), perdas: sum(YD.perdas), impressoes: impr, publicados: sum(YD.pub),
+    curtidas: sum(YD.likes), comentarios: sum(YD.coment), compart: sum(YD.compart),
     ctr: impr && todos(YD.ctr) ? ds.reduce((x, r) => x + r[YD.impr] * r[YD.ctr], 0) / impr : null};
 }
 function viewYouTube() {
@@ -5033,25 +5034,37 @@ function viewYouTube() {
   let h = viewHead('YouTube', `Redes Sociais · ${Y && Y.canal ? ESC(Y.canal) : 'canal'} · ${periodCaption().replace(/^Leads por data de entrada /, '')}`);
   if (!Y || !Y.total) return h + `<div class="card">${emptyBox('Dados do YouTube indisponíveis', Y && Y.erro ? Y.erro : 'Nenhuma exportação do YouTube Studio foi importada ainda.')}</div>`;
   const T = Y.total, c = ytCompute(Y), n = diffDays(Y.de, Y.ate) + 1, [pd, pa] = prevRange();
-  const P = ytPeriodo(Y, S.de, S.ate), PP = ytPeriodo(Y, pd, pa), arq = `${fDM(Y.de)} a ${fDM(Y.ate)}`;
+  // o YouTube fecha o dia com 2-3 dias de atraso: se o filtro passa do último dia fechado, compara o MESMO número de dias
+  // com os dias imediatamente anteriores (senão 4 dias com dado seriam comparados com 7 e a queda seria falsa)
+  const fimY = (Y.diario || []).length ? Y.diario[Y.diario.length - 1][0] : Y.ate, corte = S.ate > fimY && S.de <= fimY;
+  const nEf = corte ? diffDays(S.de, fimY) + 1 : 0;
+  const P = ytPeriodo(Y, S.de, S.ate), PP = corte ? ytPeriodo(Y, addDays(S.de, -nEf), addDays(S.de, -1)) : ytPeriodo(Y, pd, pa), arq = `${fDM(Y.de)} a ${fDM(Y.ate)}`;
   const ok = P && P.cobertos > 0;
   const dv = (a, b, fmt = fN, good = 1) => a == null ? '' : (PP && PP.completo && b != null) ? delta(a, b, good, fmt) + `<span class="vs">${dif(a, b, fmt)}</span>` : '<span class="dl na">sem comparação</span>';
   const dif = (a, b, fmt) => { const x = a - b; return `${x > 0 ? '+' : x < 0 ? '−' : ''}${fmt(Math.abs(x))}`; };
   const cmp = PP && PP.completo;
-  h += `<div class="note">Fonte: exportações do YouTube Studio, com dados de <b>${fDay(P ? P.ini : Y.de)} a ${fDay(P ? P.fim : Y.ate)}</b>. ` +
-    `Os cards seguem o filtro de datas e comparam com o período anterior de mesmo tamanho. Os blocos marcados com <i>${arq}</i> e as tabelas de vídeos são da exportação por vídeo.` +
-    (P && !P.completo ? ` <b>Atenção:</b> só ${P.cobertos} de ${P.n} dias do período têm dados${P.ate > P.fim ? ' (o YouTube fecha o dia com 1 dia de atraso; use "Últimos 28 dias")' : ''}.` : '') +
+  const api = Y.fonte === 'api';
+  if (Y.aviso) h += `<div class="note"><b>Atenção:</b> ${ESC(Y.aviso)}</div>`;
+  h += `<div class="note">Fonte: ${api ? `API do YouTube (atualizada todo dia às 7h; última coleta ${fDay(Y.importado_em.slice(0, 10))} às ${Y.importado_em.slice(11, 16)})` : 'exportações do YouTube Studio'}, com dados de <b>${fDay(P ? P.ini : Y.de)} a ${fDay(P ? P.fim : Y.ate)}</b>${api ? ' (último dia já fechado pelo YouTube)' : ''}. ` +
+    `Os cards seguem o filtro de datas e comparam com o período anterior de mesmo tamanho. Os blocos marcados com <i>${arq}</i> e as tabelas de vídeos usam ${api ? 'os 28 últimos dias fechados' : 'a exportação por vídeo'}.` +
+    (P && !P.completo ? ` <b>Atenção:</b> só ${P.cobertos} de ${P.n} dias do período têm dados${S.ate > P.fim ? ' (o YouTube fecha o dia com 2 a 3 dias de atraso)' : ''}.` : '') +
+    (ok && corte && cmp ? ` Comparação com os ${nEf} dias anteriores (${fDM(addDays(S.de, -nEf))} a ${fDM(addDays(S.de, -1))}), o mesmo número de dias que já têm dados.` : '') +
     (ok && !cmp ? ' Sem comparação: o período anterior não está todo nos dados importados.' : '') + `</div>`;
   h += '<div class="kpis">' + [
     kpiCard({label: 'Visualizações', cls: 'hero', v: ok ? fN(P.views) : '–', sub: ok ? `${f1(P.views / P.cobertos)} por dia` : 'sem dados no período', d: ok ? dv(P.views, PP && PP.views) : '', tip: 'Visualizações de todos os vídeos do canal no período'}),
     kpiCard({label: 'Inscritos', v: ok && P.inscritos != null ? `${P.inscritos >= 0 ? '+' : '−'}${fN(Math.abs(P.inscritos))}` : '–', sub: ok && P.ganhos != null ? `${fN(P.ganhos)} ganhos · ${fN(P.perdas)} perdidos` : 'sem dados de inscritos no período', d: ok ? dv(P.inscritos, PP && PP.inscritos) : '', tip: 'Saldo de inscritos no período (ganhos − perdidos)'}),
     kpiCard({label: 'Tempo de exibição', v: ok && P.horas != null ? `${fN(Math.round(P.horas))}<small>horas</small>` : '–', sub: ok && P.horas != null ? `${f1(P.horas / P.cobertos)} h por dia` : '', d: ok ? dv(P.horas, PP && PP.horas, x => fN(Math.round(x)) + ' h') : '', tip: 'Horas assistidas no período'}),
     kpiCard({label: 'Duração média', v: ok ? fHMS(P.dur_media) : '–', sub: 'por visualização', d: ok ? dv(P.dur_media, PP && PP.dur_media, fHMS) : '', tip: 'Duração média da visualização no período (média dos dias ponderada pelas visualizações, como o YouTube Studio)'}),
+    ...(ok && P.impressoes != null ? [
     kpiCard({label: 'Impressões', v: ok && P.impressoes != null ? fN(P.impressoes) : '–', sub: 'miniatura exibida', d: ok ? dv(P.impressoes, PP && PP.impressoes) : '', tip: 'Vezes que a miniatura apareceu para alguém no YouTube'}),
-    kpiCard({label: 'Taxa de cliques', v: ok ? fP(P.ctr) : '–', sub: 'cliques ÷ impressões', d: ok ? dv(P.ctr, PP && PP.ctr, x => nf1.format(x) + ' p.p.') : '', tip: 'De cada 100 vezes que a miniatura apareceu, quantas viraram clique (média ponderada pelas impressões)'}),
+    kpiCard({label: 'Taxa de cliques', v: ok ? fP(P.ctr) : '–', sub: 'cliques ÷ impressões', d: ok ? dv(P.ctr, PP && PP.ctr, x => nf1.format(x) + ' p.p.') : '', tip: 'De cada 100 vezes que a miniatura apareceu, quantas viraram clique (média ponderada pelas impressões)'})] : [
+    kpiCard({label: 'Curtidas', v: ok && P.curtidas != null ? fN(P.curtidas) : '–', sub: ok && P.curtidas != null && P.views ? `${f1(1000 * P.curtidas / P.views)} a cada mil visualizações` : '', d: ok ? dv(P.curtidas, PP && PP.curtidas) : '', tip: 'Curtidas em todos os vídeos do canal no período'}),
+    kpiCard({label: 'Comentários', v: ok && P.comentarios != null ? fN(P.comentarios) : '–', sub: 'no período', d: ok ? dv(P.comentarios, PP && PP.comentarios) : '', tip: 'Comentários em todos os vídeos do canal no período'})]),
     kpiCard({label: 'Vídeos publicados', v: ok && P.publicados != null ? fN(P.publicados) : '–', sub: 'no período', d: ok ? dv(P.publicados, PP && PP.publicados) : '', tip: 'Vídeos publicados no período'}),
+    ok && P.receita == null ? kpiCard({label: 'Compartilhamentos', v: P.compart != null ? fN(P.compart) : '–', sub: 'no período', d: dv(P.compart, PP && PP.compart), tip: 'Vezes que alguém compartilhou um vídeo do canal no período'}) :
     kpiCard({label: 'Receita estimada', v: ok && P.receita != null ? `US$ ${P.receita.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : '–', sub: 'monetização do YouTube', d: ok ? dv(P.receita, PP && PP.receita, x => 'US$ ' + x.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})) : '', tip: 'Receita estimada no período, em dólar'}),
     kpiCard({label: 'Visualizações por dia', v: ok ? f1(P.views / P.cobertos) : '–', sub: ok ? `pico: ${fN(Math.max(...P.ds.map(r => r[1])))} em ${fDM(P.ds.reduce((a, r) => r[1] > a[1] ? r : a)[0])}` : '', d: ok ? dv(P.views / P.cobertos, PP && PP.cobertos ? PP.views / PP.cobertos : null, f1) : '', tip: 'Média diária de visualizações e o dia de maior audiência'}),
+    T.espectadores == null && Y.canal_stats ? kpiCard({label: 'Inscritos no canal', v: fN(Y.canal_stats.inscritos), sub: `total hoje · ${fN(Y.canal_stats.videos)} vídeos · ${fN(Y.canal_stats.views)} visualizações na história`, tip: 'Número atual de inscritos do canal, como aparece na página dele'}) :
     kpiCard({label: 'Espectadores únicos', v: fN(T.espectadores), sub: `<i>${arq}</i> · ${fN(T.novos)} novos · ${fN(T.recorrentes)} recorrentes`, tip: 'Pessoas diferentes que assistiram, no período da exportação por vídeo (o YouTube não soma espectadores únicos entre dias)'})
   ].join('') + '</div>';
   // visualizações por dia (barras) + duração média (linha) no período filtrado
@@ -5082,22 +5095,28 @@ function viewYouTube() {
     <div class="card"><div class="ch"><div><h3>Vídeos publicados no período, por formato</h3><p>${fN(noFiltro.length)} vídeos · ${acum}</p></div></div>${noFiltro.length ? hbars(fmt) : emptyBox('Nenhum vídeo publicado no período', 'Ajuste o filtro de datas no topo.')}
       <div class="ch mt"><div><h3>Conteúdo novo × catálogo</h3><p>Pela data de publicação · ${arq}</p></div></div>${hbars(ori)}
       <div class="ch mt"><div><h3>Ano de publicação</h3><p>De quando são os vídeos assistidos · ${arq}</p></div></div>${hbars(ano)}</div></div>`;
+  if ((Y.origens || []).length || (Y.formatos || []).length) {
+    const tv = a => a.reduce((x, r) => x + r[1], 0), bar = a => a.map(([nome, v, hr]) => ({label: nome, v, extra: `${fP(pctOf(v, tv(a)))} · ${fN(Math.round(hr))} h`, tip: `${nome}\nVisualizações: ${fN(v)}\nTempo de exibição: ${f1(hr)} h`}));
+    h += `<div class="g g2 mt"><div class="card"><div class="ch"><div><h3>De onde vêm as visualizações</h3><p>Origem do tráfego · ${arq}</p></div></div>${hbars(bar(Y.origens || []))}</div>
+      <div class="card"><div class="ch"><div><h3>Por tipo de conteúdo</h3><p>Vídeos, Shorts, lives e posts · ${arq}</p></div></div>${hbars(bar(Y.formatos || []))}</div></div>`;
+  }
   // tabelas
   const lnk = v => `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener noreferrer"><b>${ESC(v.titulo || v.id)}</b></a>`;
-  const tr = v => `<tr><td class="wrap" style="min-width:280px;max-width:460px">${lnk(v)}</td><td>${v.publicado ? fDay(v.publicado) : '–'}</td><td class="num">${fHMS(v.duracao)}</td><td class="num b">${fN(v.views)}</td><td class="num">${f1(v.horas)}</td><td class="num">${v.inscritos > 0 ? '+' : ''}${fN(v.inscritos)}</td><td class="num">${fN(v.impressoes)}</td><td class="num">${fP(v.ctr)}</td><td class="num">${fHMS(v.dur_media)}</td><td class="num">${fP(v.pct_visto)}</td></tr>`;
-  const head = '<thead><tr><th>Vídeo</th><th>Publicado</th><th class="num">Duração</th><th class="num">Visualizações</th><th class="num">Horas</th><th class="num">Inscritos</th><th class="num">Impressões</th><th class="num">Cliques</th><th class="num">Duração média</th><th class="num">% assistido</th></tr></thead>';
-  const vazio = `<tr><td colspan="10">Nenhum vídeo publicado entre ${fDay(S.de)} e ${fDay(S.ate)}.${depois}</td></tr>`;
+  const tr = v => `<tr><td class="wrap" style="min-width:280px;max-width:460px">${lnk(v)}</td><td>${v.publicado ? fDay(v.publicado) : '–'}</td><td class="num">${fHMS(v.duracao)}</td><td class="num b">${fN(v.views)}</td><td class="num">${f1(v.horas)}</td><td class="num">${v.inscritos > 0 ? '+' : ''}${fN(v.inscritos)}</td>${api ? `<td class="num">${fN(v.curtidas)}</td><td class="num">${fN(v.comentarios)}</td>` : `<td class="num">${fN(v.impressoes)}</td><td class="num">${fP(v.ctr)}</td>`}<td class="num">${fHMS(v.dur_media)}</td><td class="num">${fP(v.pct_visto)}</td>${api ? `<td class="num">${fN(v.views_total)}</td>` : ''}</tr>`;
+  const head = `<thead><tr><th>Vídeo</th><th>Publicado</th><th class="num">Duração</th><th class="num">Visualizações</th><th class="num">Horas</th><th class="num">Inscritos</th>${api ? '<th class="num">Curtidas</th><th class="num">Comentários</th>' : '<th class="num">Impressões</th><th class="num">Cliques</th>'}<th class="num">Duração média</th><th class="num">% assistido</th>${api ? '<th class="num" data-tip="Visualizações desde a publicação, até hoje">Total na história</th>' : ''}</tr></thead>`;
+  const vazio = `<tr><td colspan="${api ? 11 : 10}">Nenhum vídeo publicado entre ${fDay(S.de)} e ${fDay(S.ate)}.${depois}</td></tr>`;
   const top = noFiltro.slice().sort((a, b) => b.views - a.views || b.horas - a.horas).slice(0, 5);
   h += `<div class="card np mt"><div class="ch"><div><h3>Top 5 vídeos mais assistidos</h3><p>Entre os ${fN(noFiltro.length)} publicados de ${fDM(S.de)} a ${fDM(S.ate)} · ${acum} · clique no título para abrir no YouTube</p></div></div><div class="tw"><table class="t">${head}<tbody>${top.length ? top.map(tr).join('') : vazio}</tbody></table></div></div>`;
   const pub = noFiltro.slice().sort((a, b) => a.publicado < b.publicado ? 1 : -1).slice(0, 5);
   h += `<div class="card np mt"><div class="ch"><div><h3>Últimos 5 vídeos publicados</h3><p>${noFiltro.length > 5 ? `Os 5 mais recentes de ${fN(noFiltro.length)}` : `${fN(noFiltro.length)} vídeos`} publicados de ${fDM(S.de)} a ${fDM(S.ate)} · ${acum}</p></div></div><div class="tw"><table class="t">${head}<tbody>${pub.length ? pub.map(tr).join('') : vazio}</tbody></table></div></div>`;
   h += `<details class="mpd mt"><summary>Como ler esta página</summary><ul>
-    <li><b>Fonte:</b> exportação manual do YouTube Studio (aba Conteúdo), canal ${ESC(Y.canal)}. Para atualizar, exporte de novo e envie o arquivo .zip.</li>
-    <li><b>Totais</b> (visualizações, horas, inscritos, espectadores) vêm da linha "Total" do YouTube Studio. A soma vídeo a vídeo pode diferir um pouco: o Studio desconta inscritos perdidos que não são atribuídos a um vídeo.</li>
+    ${api ? `<li><b>Fonte:</b> API oficial do YouTube (YouTube Analytics), canal ${ESC(Y.canal)}, lida todo dia às 7h. O YouTube consolida cada dia com 2 a 3 dias de atraso, então o último dia do painel é o último dia que o YouTube já fechou. A cada leitura a série inteira é relida, porque o YouTube revisa os dias recentes.</li>
+    <li><b>Impressões, taxa de cliques e receita:</b> a API não libera esses números para quem administra o canal sem ser o dono. Eles aparecem só nos dias que vieram de exportações do YouTube Studio; nos períodos sem eles, os cards mostram curtidas, comentários e compartilhamentos.</li>` : `<li><b>Fonte:</b> exportação manual do YouTube Studio (aba Conteúdo), canal ${ESC(Y.canal)}. Para atualizar, exporte de novo e envie o arquivo .zip.</li>`}
+    <li><b>Totais</b> (visualizações, horas, inscritos) são do canal inteiro. A soma vídeo a vídeo pode diferir um pouco: o YouTube desconta inscritos perdidos que não são atribuídos a um vídeo.</li>
     <li><b>Formato:</b> vídeos de até 3 minutos são considerados curtos (Shorts); os demais, longos.</li>
-    <li><b>Tabelas de vídeos:</b> usam a exportação por vídeo como banco e mostram os vídeos <b>publicados dentro do período do filtro</b>. Os números de cada vídeo (visualizações, horas, inscritos…) são o acumulado do período da exportação, porque o YouTube Studio não exporta números por vídeo e por dia.</li>
+    <li><b>Tabelas de vídeos:</b> usam a exportação por vídeo como banco e mostram os vídeos <b>publicados dentro do período do filtro</b>. Os números de cada vídeo (visualizações, horas, inscritos…) são o acumulado de ${arq}${api ? '; a coluna "Total na história" soma desde a publicação' : ', porque o YouTube Studio não exporta números por vídeo e por dia'}.</li>
     <li><b>Filtro de datas:</b> os cards usam a tabela do Studio agrupada por Data. "Últimos 28 dias" segue o padrão do YouTube Studio (28 dias fechados, até ontem). Duração média e taxa de cliques são médias ponderadas e batem com o total do Studio. Espectadores únicos e as tabelas de vídeos vêm da exportação por vídeo.</li>
-    <li><b>Atualizar:</b> no Studio, Análises › Modo avançado › agrupar por Data › exportar .csv, e envie os arquivos. Dias repetidos são substituídos pelos números mais recentes.</li></ul></details>`;
+    <li><b>Atualizar:</b> ${api ? 'automático, todo dia às 7h. Para trazer impressões e taxa de cliques de um período, exporte do Studio (Análises › Modo avançado › agrupar por Data › .csv) e envie o arquivo.' : 'no Studio, Análises › Modo avançado › agrupar por Data › exportar .csv, e envie os arquivos. Dias repetidos são substituídos pelos números mais recentes.'}</li></ul></details>`;
   return h;
 }
 

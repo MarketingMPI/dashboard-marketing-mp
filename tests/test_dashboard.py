@@ -253,5 +253,47 @@ class BusinessSuiteImportTests(unittest.TestCase):
             painel.IG_BS_ENC = orig
 
 
+class YouTubeApiTests(unittest.TestCase):
+    """Coleta diária pela API: junta com as exportações do Studio sem perder impressões/cliques/receita."""
+
+    def _api(self):
+        return {"coletado_dia": "2026-12-04", "coletado_em": "2026-12-04T07:10", "de": "2026-11-04", "ate": "2026-12-01",
+                "diario": [["2026-11-30", 237, 7.33, 209, None, 3, None, None, 3, 0, None, None, 0, 7, 1, 2],
+                           ["2026-12-01", 249, 9.77, 315, None, 2, None, None, 2, 0, None, None, 1, 5, 0, 1]],
+                "videos": [], "total": {"views": 486}, "origens": [], "formatos": [], "canal_stats": {"inscritos": 8740}}
+
+    def test_api_preserva_campos_do_studio(self):
+        orig = painel.YT_ENC
+        try:
+            painel.YT_ENC = Path("nao-existe.enc.json")
+            y = painel.youtube_payload(self._api())
+            self.assertEqual((y["fonte"], y["ate"], len(y["diario"])), ("api", "2026-12-01", 2))
+            self.assertEqual(y["diario"][-1][13:], [5, 0, 1])
+        finally:
+            painel.YT_ENC = orig
+
+    def test_mescla_dia_a_dia(self):
+        base = {"diario": [["2026-11-30", 230, 7.0, 200, 1.5, 3, 900, 4.2, 3, 0, 50, 20, 0]]}
+        orig_enc, orig_crypt = painel.YT_ENC, painel.crypt
+        try:
+            painel.YT_ENC = Path(__file__)                       # só precisa existir
+            painel.crypt = lambda modo, dados: __import__("json").dumps(base).encode()
+            d = {r[0]: r for r in painel.youtube_payload(self._api())["diario"]}
+            self.assertEqual(d["2026-11-30"][1], 237)            # API prevalece
+            self.assertEqual(d["2026-11-30"][4], 1.5)            # receita do Studio fica
+            self.assertEqual(d["2026-11-30"][6:8], [900, 4.2])   # impressões e taxa de cliques do Studio ficam
+            self.assertIsNone(d["2026-12-01"][6])                # dia só da API: sem impressões
+        finally:
+            painel.YT_ENC, painel.crypt = orig_enc, orig_crypt
+
+    def test_coleta_uma_vez_por_dia(self):
+        hoje = painel.datetime.now(painel.BRT).date().isoformat()
+        velho = {"diario": [["2026-12-01", 1]], "coletado_dia": hoje}
+        self.assertIs(painel.sync_youtube(velho), velho)         # já coletou hoje: não chama a API
+
+    def test_duracao_iso(self):
+        self.assertEqual(painel._iso_dur("PT1H2M3S"), 3723)
+        self.assertEqual(painel._iso_dur("PT59S"), 59)
+
 if __name__ == "__main__":
     unittest.main()

@@ -58,7 +58,7 @@ As definições exatas de cada métrica estão em [`SPEC.md`](SPEC.md) — é o 
 | **Kiwify** — MP PRO (assinatura) e Formação de Consultores | Public API | toda execução |
 | **Instagram** — 4 contas MP | Graph API (somente leitura) | toda execução, com backfill gradual |
 | **MP HUB** — usuários | **importação manual** (`fontes/mphub.enc.json`) | sob demanda |
-| **YouTube** — exportação do YouTube Studio | **importação manual** (`fontes/youtube.enc.json`) | sob demanda |
+| **YouTube** — canal Gabriel Liberato · Meu Patrimônio | **API oficial** (YouTube Analytics v2 + Data v3, somente leitura, OAuth da conta pedro.cristovam@) · impressões, taxa de cliques e receita continuam pela exportação do Studio (`fontes/youtube.enc.json`), porque a API não libera esses campos para conta delegada | **1×/dia**, na 1ª execução a partir das 7h (Brasília); se falhar, tenta na hora seguinte. Dados até o último dia que o YouTube já fechou (2 a 3 dias de atraso) |
 | **Indique e Ganhe** — Supabase MP GLOBAL `painel_indicacoes` | lido **ao vivo** pela aba (RPC `painel_indicacoes_lista`, só sessão @meupatrimonio.com); fica fora do HTML cifrado | n8n atualiza a cada 10 min (workflow `[B2C] Indique e Ganhe -> Painel Operacional`) |
 
 Se o Pipedrive falhar ou estourar o limite diário, a coleta segue com a última leitura boa e o painel avisa no cabeçalho.
@@ -103,8 +103,9 @@ Nunca versionados. Na nuvem vêm dos **Secrets do repositório**; localmente, de
 | `DISPATCH_TOKEN` | botão "Atualizar agora" (vai dentro do conteúdo cifrado) |
 | `META_ACCESS_TOKEN` | Meta Ads e Instagram |
 | `KIWIFY_CLIENT_ID` / `KIWIFY_CLIENT_SECRET` / `KIWIFY_ACCOUNT_ID` | vendas MP PRO |
+| `YT_CLIENT_ID` / `YT_CLIENT_SECRET` / `YT_REFRESH_TOKEN` | YouTube (OAuth somente leitura: `youtube.readonly` + `yt-analytics.readonly`) |
 
-Opcionais: `PIPEDRIVE_FORCAR=1` (força a leitura do Pipedrive), `IG_BACKFILL`, `IG_POSTS` (ritmo do backfill do Instagram).
+Opcionais: `YT_FORCAR=1` (relê o YouTube fora do horário), `PIPEDRIVE_FORCAR=1` (força a leitura do Pipedrive), `IG_BACKFILL`, `IG_POSTS` (ritmo do backfill do Instagram).
 
 > Trocar a `PAINEL_SENHA` invalida o cache cifrado guardado no Actions: a execução seguinte simplesmente refaz a coleta completa.
 

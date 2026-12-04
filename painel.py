@@ -1665,8 +1665,9 @@ def youtube_dias_import(arq):
                     z("Inscritos", n), z("Impressões", n), f(g(r, "Taxa de cliques")), z("Inscrições obtidas", n),
                     z("Inscrições perdidas", n), n(g(r, "Novos espectadores")), n(g(r, "Espectadores recorrentes")), z("Vídeos publicados", n)]
     Y = json.loads(crypt("dec", YT_ENC.read_bytes()))
-    base = {x[0]: (list(x) + [None] * 13)[:13] for x in Y.get("diario") or []}
-    base.update(novos)
+    base = {x[0]: (list(x) + [None] * YT_COLS)[:YT_COLS] for x in Y.get("diario") or []}
+    for d, r in novos.items():                 # mantém curtidas/comentários/compartilhamentos que vieram da API
+        base[d] = r + (base.get(d) or [None] * YT_COLS)[13:]
     Y["diario"] = [base[k] for k in sorted(base)]
     YT_ENC.write_bytes(crypt("enc", json.dumps(Y, ensure_ascii=False).encode("utf-8")))
     ks = sorted(novos)
@@ -1704,12 +1705,154 @@ def ig_bs_load():
     except Exception: return {}
 
 
-def youtube_payload():
-    if not YT_ENC.exists(): return None
+# ---------------------------------------------------------------- YouTube (API oficial, coleta diária automática)
+# YouTube Analytics API v2 + Data API v3, SOMENTE LEITURA, com a autorização OAuth da conta pedro.cristovam@ (que
+# administra o canal do Gabriel). Segredos: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN. Coleta 1x por dia, na
+# primeira execução a partir das 7h (Brasília); se falhar, tenta de novo na hora seguinte. O YouTube fecha o dia com
+# 2-3 dias de atraso: a série vai até o último dia FECHADO que a API entrega, e a cada coleta a série inteira é relida
+# (o Google revisa os últimos dias). Impressões, taxa de cliques e receita NÃO saem pela API para conta delegada:
+# continuam vindo das exportações manuais (fontes/youtube.enc.json), e os dias da API preservam esses campos.
+YT_CANAL_ID = "UCyNEaDK2LrMdO4rwBLutrAg"
+YT_HORA = 7
+YT_JANELA = 28                     # período dos números por vídeo: 28 dias fechados, como o padrão do YouTube Studio
+YT_COLS = 16                       # diario: 13 colunas do Studio + curtidas, comentários, compartilhamentos
+YT_ANALYTICS = "https://youtubeanalytics.googleapis.com/v2/reports"
+YT_DATA = "https://www.googleapis.com/youtube/v3/"
+YT_ORIGENS = {"YT_SEARCH": "Busca do YouTube", "SUBSCRIBER": "Inscritos (feed e notificações)", "RELATED_VIDEO": "Vídeos sugeridos",
+              "SHORTS": "Feed de Shorts", "EXT_URL": "Sites e apps externos", "BROWSE": "Recursos de navegação (início)",
+              "PLAYLIST": "Playlists", "YT_CHANNEL": "Páginas do canal", "NO_LINK_OTHER": "Direto ou desconhecido",
+              "YT_OTHER_PAGE": "Outras páginas do YouTube", "NOTIFICATION": "Notificações", "END_SCREEN": "Telas finais",
+              "ANNOTATION": "Cards e anotações", "HASHTAGS": "Hashtags", "SOUND_PAGE": "Páginas de áudio", "ADVERTISING": "Anúncios",
+              "SHORTS_CONTENT_LINKS": "Links nos Shorts", "LIVE_REDIRECT": "Redirecionamento de live", "PRODUCT_PAGE": "Páginas de produto",
+              "CAMPAIGN_CARD": "Cards de campanha", "VIDEO_REMIXES": "Remixes", "IMMERSIVE_LIVE": "Live imersiva"}
+YT_FORMATOS = {"videoOnDemand": "Vídeos", "shorts": "Shorts", "liveStream": "Lives", "posts": "Posts", "story": "Stories", "UNSPECIFIED": "Outros"}
+
+
+def _iso_dur(s):
+    m = re.match(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$", s or "")
+    if not m: return None
+    d, h, mi, se = (int(x or 0) for x in m.groups())
+    return d * 86400 + h * 3600 + mi * 60 + se
+
+
+def yt_token():
+    cid, sec, rt = env("YT_CLIENT_ID"), env("YT_CLIENT_SECRET"), env("YT_REFRESH_TOKEN")
+    if not (cid and sec and rt): return None
+    body = urllib.parse.urlencode({"client_id": cid, "client_secret": sec, "refresh_token": rt, "grant_type": "refresh_token"}).encode()
+    return json.loads(urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", data=body), timeout=60).read())["access_token"]
+
+
+def yt_get(tok, url, **p):
+    req = lambda: urllib.request.Request(url + "?" + urllib.parse.urlencode(p), headers={"Authorization": "Bearer " + tok, "User-Agent": "mp-dashboard/1.0"})
+    for i in range(4):
+        try:
+            return json.loads(urllib.request.urlopen(req(), timeout=90).read())
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or i == 3: raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if i == 3: raise
+        time.sleep(3 * (i + 1))
+
+
+def yt_report(tok, de, ate, metrics, dims=None, **k):
+    p = {"ids": "channel==" + YT_CANAL_ID, "startDate": de, "endDate": ate, "metrics": metrics, **k}
+    if dims: p["dimensions"] = dims
+    return yt_get(tok, YT_ANALYTICS, **p).get("rows") or []
+
+
+def sync_youtube(old):
+    old = old or {}
+    agora = datetime.now(BRT); hoje = agora.date().isoformat()
+    forcar = os.environ.get("YT_FORCAR") == "1"
+    if old.get("diario") and not forcar and not old.get("erro") and (old.get("coletado_dia") == hoje or agora.hour < YT_HORA):
+        return old                                       # já coletou hoje (ou ainda não deu 7h): mantém
+    if old.get("erro") and old.get("tentado_em", "")[:13] == agora.strftime("%Y-%m-%dT%H") and not forcar:
+        return old
     try:
-        return json.loads(crypt("dec", YT_ENC.read_bytes()))
-    except Exception:
-        return {"erro": "não foi possível ler os dados do YouTube"}
+        tok = yt_token()
+        if not tok: return {**old, "erro": "sem a autorização do YouTube (segredos YT_*)"}
+        ch = (yt_get(tok, YT_DATA + "channels", part="snippet,statistics,contentDetails", id=YT_CANAL_ID).get("items") or [None])[0]
+        if not ch: raise RuntimeError("canal não encontrado")
+        criado = ch["snippet"]["publishedAt"][:10]
+        ontem = (agora.date() - timedelta(days=1)).isoformat()
+        DM = "views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost,likes,comments,shares"
+        dia = yt_report(tok, criado, ontem, DM, "day", sort="day")
+        if not dia: raise RuntimeError("série diária vazia")
+        # uploads: data de publicação, título e duração de todos os vídeos públicos
+        ids, pag = [], None
+        while True:
+            q = dict(part="contentDetails", playlistId=ch["contentDetails"]["relatedPlaylists"]["uploads"], maxResults=50)
+            if pag: q["pageToken"] = pag
+            r = yt_get(tok, YT_DATA + "playlistItems", **q)
+            ids += [x["contentDetails"]["videoId"] for x in r.get("items") or []]
+            pag = r.get("nextPageToken")
+            if not pag: break
+        ate = dia[-1][0]; de = (date.fromisoformat(ate) - timedelta(days=YT_JANELA - 1)).isoformat()
+        VM = "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares"
+        pv = {r[0]: r[1:] for r in yt_report(tok, de, ate, VM, "video", sort="-views", maxResults=200)}
+        ids += [v for v in pv if v not in ids]
+        meta = {}
+        for i in range(0, len(ids), 50):
+            for x in yt_get(tok, YT_DATA + "videos", part="snippet,contentDetails,statistics", id=",".join(ids[i:i + 50])).get("items") or []:
+                meta[x["id"]] = x
+        tot = (yt_report(tok, de, ate, "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost") or [[0, 0, None, None, 0, 0]])[0]
+        origens = [[YT_ORIGENS.get(t, t.replace("_", " ").title()), int(v), round(m / 60, 1)]
+                   for t, v, m in yt_report(tok, de, ate, "views,estimatedMinutesWatched", "insightTrafficSourceType", sort="-views")]
+        formatos = [[YT_FORMATOS.get(t, t), int(v), round(m / 60, 1)]
+                    for t, v, m in yt_report(tok, de, ate, "views,estimatedMinutesWatched", "creatorContentType", sort="-views")]
+    except Exception as e:
+        cod = getattr(e, "code", None)
+        corpo = ""
+        try: corpo = e.read().decode(errors="ignore") if hasattr(e, "read") else ""
+        except Exception: pass
+        motivo = "a autorização do YouTube expirou ou foi revogada" if "invalid_grant" in corpo else f"falha ao consultar o YouTube ({cod or type(e).__name__})"
+        return {**old, "erro": motivo, "tentado_em": agora.strftime("%Y-%m-%dT%H:%M")}
+    pub_dia = Counter()
+    videos = []
+    for vid in ids:
+        x = meta.get(vid); m = pv.get(vid) or [0, 0, None, None, 0, 0, 0, 0, 0]
+        if not x: continue
+        pub = datetime.fromisoformat(x["snippet"]["publishedAt"].replace("Z", "+00:00")).astimezone(BRT).date().isoformat()
+        pub_dia[pub] += 1
+        videos.append({"id": vid, "titulo": x["snippet"].get("title") or "", "publicado": pub, "duracao": _iso_dur(x["contentDetails"].get("duration")),
+                       "dur_media": m[2], "pct_visto": m[3], "views": int(m[0]), "horas": round(m[1] / 60, 2),
+                       "inscritos": int(m[4]) - int(m[5]), "curtidas": int(m[6]), "comentarios": int(m[7]), "compart": int(m[8]),
+                       "views_total": int((x.get("statistics") or {}).get("viewCount") or 0),
+                       "espectadores": None, "alcance": None, "novos": None, "recorrentes": None, "receita": None,
+                       "impressoes": None, "ctr": None, "continuaram": None})
+    diario = [[d, int(v), round(mi / 60, 2), avd, None, int(g) - int(p), None, None, int(g), int(p), None, None, pub_dia.get(d, 0),
+               int(lk), int(cm), int(sh)] for d, v, mi, avd, g, p, lk, cm, sh in dia]
+    st = ch.get("statistics") or {}
+    return {"coletado_dia": hoje, "coletado_em": agora.strftime("%Y-%m-%dT%H:%M"), "de": de, "ate": ate, "diario": diario, "videos": videos,
+            "total": {"views": int(tot[0]), "horas": round(tot[1] / 60, 1), "dur_media": tot[2], "pct_visto": tot[3],
+                      "inscritos": int(tot[4]) - int(tot[5]), "espectadores": None, "novos": None, "recorrentes": None, "impressoes": None, "ctr": None},
+            "origens": origens, "formatos": formatos,
+            "canal_stats": {"inscritos": int(st.get("subscriberCount") or 0), "videos": int(st.get("videoCount") or 0), "views": int(st.get("viewCount") or 0)}}
+
+
+def youtube_payload(api=None):
+    """Junta a API (diária, automática) com as exportações manuais do Studio (impressões, taxa de cliques, receita)."""
+    base = None
+    if YT_ENC.exists():
+        try: base = json.loads(crypt("dec", YT_ENC.read_bytes()))
+        except (Exception, SystemExit): base = None      # sem a senha (revisão local): só a API
+    if not api or not api.get("diario"):
+        if base: return {**base, "fonte": "studio", **({"aviso": api["erro"]} if api and api.get("erro") else {})}
+        return {"erro": (api or {}).get("erro") or "não foi possível ler os dados do YouTube"}
+    dias = {x[0]: (list(x) + [None] * YT_COLS)[:YT_COLS] for x in (base or {}).get("diario") or []}
+    for r in api["diario"]:
+        velho = dias.get(r[0]) or [None] * YT_COLS
+        dias[r[0]] = [velho[i] if v is None else v for i, v in enumerate(r)]   # API prevalece; campos que ela não tem ficam do Studio
+    out = {"canal": YT_CANAL, "fonte": "api", "de": api["de"], "ate": api["ate"], "importado_em": api["coletado_em"],
+           "total": api["total"], "videos": api["videos"], "diario": [dias[k] for k in sorted(dias)],
+           "dias": [[x[0], x[3]] for x in api["diario"]], "origens": api.get("origens") or [], "formatos": api.get("formatos") or [],
+           "canal_stats": api.get("canal_stats")}
+    if api.get("erro"): out["aviso"] = api["erro"] + f" · mostrando a coleta de {fdm(api['coletado_em'])}"
+    return out
+
+
+def fdm(ts):
+    return f"{ts[8:10]}/{ts[5:7]} às {ts[11:16]}" if ts and len(ts) >= 16 else str(ts)
 
 
 # ---------------------------------------------------------------- Aplicação Direta (funil B2B - Alpha, pipeline 60)
@@ -1847,6 +1990,8 @@ def collect(full=False):
     cache["ig"] = sync_instagram(cache.get("ig"))
     cache["ig_ads"] = sync_ig_ads(cache.get("ig_ads"))
     cache["ga4"] = sync_ga4(cache.get("ga4"))
+    cache["youtube"] = sync_youtube(cache.get("youtube"))
+    print("YouTube:", cache["youtube"].get("erro") or f"coletado em {fdm(cache['youtube'].get('coletado_em'))}, dias fechados até {cache['youtube'].get('ate')}")
     print("GA4:", cache["ga4"].get("erro") or f"{len(cache['ga4'].get('t') or {})} linhas de tráfego")
     if cache["ig_ads"].get("erro"): print("AVISO Instagram impulsionados:", cache["ig_ads"]["erro"])
     else:
@@ -1855,7 +2000,7 @@ def collect(full=False):
     tmp = CACHE.with_suffix(".tmp"); tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8"); tmp.replace(CACHE)
     snap = {"gerado_em": now.astimezone(BRT).strftime("%Y-%m-%dT%H:%M:%S-03:00"),
             "stages": [{"id": s, "nome": n} for s, n in STAGES],
-            "tipos": TYPE_NAMES, "equipe": EQUIPE, "leads": leads, "midia": midia_payload(cache["midia"]), "meta_conta": meta_conta_payload(cache.get("meta_conta")), "mppro": cache["mppro"], "ig": ig_payload(cache["ig"], cache.get("ig_ads")), "ga4": ga4_payload(cache.get("ga4"), cache.get("midia")), "mphub": mphub_payload(), "mppro_alunos": alunos_payload(), "youtube": youtube_payload(), "aplicacao": aplicacao_payload(cache),
+            "tipos": TYPE_NAMES, "equipe": EQUIPE, "leads": leads, "midia": midia_payload(cache["midia"]), "meta_conta": meta_conta_payload(cache.get("meta_conta")), "mppro": cache["mppro"], "ig": ig_payload(cache["ig"], cache.get("ig_ads")), "ga4": ga4_payload(cache.get("ga4"), cache.get("midia")), "mphub": mphub_payload(), "mppro_alunos": alunos_payload(), "youtube": youtube_payload(cache.get("youtube")), "aplicacao": aplicacao_payload(cache),
             "meta": {"pipeline": "B2C Funil Alpha (45)", "excluidos_teste": excl.get("teste", 0), "excluidos_pgbl": excl.get("pgbl", 0),
                      "coleta": "completa" if was_full else f"incremental ({n_changed} negócios atualizados)",
                      "erro_pipedrive": erro_pd, "pipedrive_em": cache.get("last_run"),
@@ -1987,7 +2132,8 @@ def ci():
     # Logs do Actions são PÚBLICOS: nada de nomes, consultores ou números do negócio aqui.
     print("ok", s["gerado_em"], s["meta"]["coleta"], "| midia:", "ok" if not s["midia"]["erro"] else s["midia"]["erro"],
           "| kiwify:", "ok" if not s["mppro"].get("erro_kiwify") else s["mppro"]["erro_kiwify"],
-          "| instagram:", "ok" if not s["ig"].get("erro") else s["ig"]["erro"])
+          "| instagram:", "ok" if not s["ig"].get("erro") else s["ig"]["erro"],
+          "| youtube:", (s["youtube"] or {}).get("erro") or (s["youtube"] or {}).get("aviso") or f"ok até {(s['youtube'] or {}).get('ate')}")
 
 
 def github_token():
