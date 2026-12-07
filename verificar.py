@@ -116,7 +116,8 @@ def pipedrive(S, st, B, Ba):
             else: st.setdefault("_pend_dif", []).append(did)   # confirmado na amostra (pode ser tarefa sem data)
     for i in set(L) - vistos:
         B.ok(False, "lead do painel que não existe mais no Funil Alpha (apagado/movido)", [i])
-    ok = [d for d in deals if not (TEST.search(d.get("title") or "") or TEST.search(d.get("lost_reason") or ""))]
+    ok = [d for d in deals if not (TEST.search(d.get("title") or "") or TEST.search(d.get("lost_reason") or "")
+               or painel.fora_b2c(d.get("title"), [LBS.get(i, str(i)) for i in (d.get("label_ids") or [])]))]   # PGBL fora (01/12/2026)
     tarde = sum(1 for d in ok if depois(d))
     for nome, a, b in (("total de negócios", len(ok), len(L) + len(canon)),
                        ("abertos", sum(d["status"] == "open" for d in ok), sum(l["s"] == "open" for l in L.values()) + sum(1 for i in canon if next((d for d in ok if d["id"] == i), {}).get("status") == "open")),
