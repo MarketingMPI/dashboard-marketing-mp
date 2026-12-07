@@ -4928,7 +4928,7 @@ function viewInstagram() {
   const MEDIA_ROWS = new Set(['Visualizações por post', 'Taxa de engajamento dos posts']);
   const totCell = (lab, f, fmt, fv, abs) => { const v = f(TOT), pv = PTOT && Object.keys(PTOT).length ? fv(PTOT) : null;
     const dif = abs && fv(TOT) != null && pv != null ? `<div class="igd">${sinal(fv(TOT) - pv, fmt)} vs ${fmt(pv)}</div>` : '';
-    return `<td class="num igtot"><b>${v == null ? '–' : fmt(v)}</b> ${igVar(fv(TOT), pv)}${dif}${MEDIA_ROWS.has(lab) ? '<div class="igd">média ponderada</div>' : ''}</td>`; };
+    return `<td class="num igtot"><b>${v == null ? '–' : fmt(v)}</b> ${igVar(fv(TOT), pv)}${dif}${MEDIA_ROWS.has(lab) ? '<div class="igd">média</div>' : ''}</td>`; };
   const row = (lab, f, fmt = fN, tip = '', fv = f, abs = false, mk = '', mkOk = () => true) => `<tr${tip ? ` data-tip="${ESC(tip)}"` : ''}><td><b>${lab}</b></td>` + ig.contas.map(c => { const p = pmap.get(c.id) || {}; const v = f(c);
     const parcial = lab === 'Novos seguidores' && v != null && c.novos_cobertura < 99.5;
     const dif = abs && fv(c) != null && fv(p) != null ? `<div class="igd">${sinal(fv(c) - fv(p), fmt)} vs ${fmt(fv(p))}</div>` : '';
@@ -5072,7 +5072,7 @@ const YTE_MET = [
   ['impressoes', 'Impressões', 'vezes que as miniaturas apareceram no YouTube', fN],
   ['ctr', 'Taxa de cliques', 'cliques ÷ impressões das miniaturas', fP],
   ['horas', 'Horas assistidas', 'tempo total de exibição', v => fN(Math.round(v))],
-  ['dur_media', 'Duração média', 'tempo médio assistido por visualização (média ponderada)', fHMS],
+  ['dur_media', 'Duração média', 'tempo médio assistido por visualização', fHMS],
   ['inscritos', 'Saldo de inscritos', 'inscrições obtidas − canceladas', v => (v > 0 ? '+' : v < 0 ? '−' : '') + fN(Math.abs(v))],
   ['perdas', 'Inscrições canceladas', 'pessoas que deixaram de seguir o canal', fN],
   ['interacoes', 'Interações', 'curtidas + comentários + compartilhamentos', fN],
@@ -5175,7 +5175,7 @@ function viewYouTube() {
     kpiCard({label: 'Visualizações', cls: 'hero', v: ok ? fN(P.views) : '–', sub: ok ? `${f1(P.views / P.cobertos)} por dia` : 'sem dados no período', d: ok ? dv(P.views, PP && PP.views) : '', tip: 'Visualizações de todos os vídeos do canal no período'}),
     kpiCard({label: 'Inscritos', v: ok && P.inscritos != null ? `${P.inscritos >= 0 ? '+' : '−'}${fN(Math.abs(P.inscritos))}` : '–', sub: ok && P.ganhos != null ? `${fN(P.ganhos)} ganhos · ${fN(P.perdas)} perdidos` : 'sem dados de inscritos no período', d: ok ? dv(P.inscritos, PP && PP.inscritos) : '', tip: 'Saldo de inscritos no período (ganhos − perdidos)'}),
     kpiCard({label: 'Tempo de exibição', v: ok && P.horas != null ? `${fN(Math.round(P.horas))}<small>horas</small>` : '–', sub: ok && P.horas != null ? `${f1(P.horas / P.cobertos)} h por dia` : '', d: ok ? dv(P.horas, PP && PP.horas, x => fN(Math.round(x)) + ' h') : '', tip: 'Horas assistidas no período'}),
-    kpiCard({label: 'Duração média', v: ok ? fHMS(P.dur_media) : '–', sub: 'por visualização', d: ok ? dv(P.dur_media, PP && PP.dur_media, fHMS) : '', tip: 'Duração média da visualização no período (média dos dias ponderada pelas visualizações, como o YouTube Studio)'}),
+    kpiCard({label: 'Duração média', v: ok ? fHMS(P.dur_media) : '–', sub: 'por visualização', d: ok ? dv(P.dur_media, PP && PP.dur_media, fHMS) : '', tip: 'Duração média da visualização no período (igual ao total do YouTube Studio)'}),
     ...(ok && P.impressoes != null ? [
     kpiCard({label: 'Impressões', v: ok && P.impressoes != null ? fN(P.impressoes) : '–', sub: 'miniatura exibida', d: ok ? dv(P.impressoes, PP && PP.impressoes) : '', tip: 'Vezes que a miniatura apareceu para alguém no YouTube'}),
     kpiCard({label: 'Taxa de cliques', v: ok ? fP(P.ctr) : '–', sub: 'cliques ÷ impressões', d: ok ? dv(P.ctr, PP && PP.ctr, x => nf1.format(x) + ' p.p.') : '', tip: 'De cada 100 vezes que a miniatura apareceu, quantas viraram clique (média ponderada pelas impressões)'})] : [
@@ -5241,7 +5241,7 @@ function viewYouTube() {
     <li><b>Totais</b> (visualizações, horas, inscritos) são do canal inteiro. A soma vídeo a vídeo pode diferir um pouco: o YouTube desconta inscritos perdidos que não são atribuídos a um vídeo.</li>
     <li><b>Formato:</b> vídeos de até 3 minutos são considerados Shorts; os demais, longos.</li>
     <li><b>Tabelas de vídeos:</b> usam a exportação por vídeo como banco e mostram os vídeos <b>publicados dentro do período do filtro</b>. Os números de cada vídeo (visualizações, horas, inscritos…) são o acumulado de ${arq}${api ? '; a coluna "Total na história" soma desde a publicação' : ', porque o YouTube Studio não exporta números por vídeo e por dia'}.</li>
-    <li><b>Filtro de datas:</b> os cards usam a tabela do Studio agrupada por Data. "Últimos 28 dias" segue o padrão do YouTube Studio (28 dias fechados, até ontem). Duração média e taxa de cliques são médias ponderadas e batem com o total do Studio. Espectadores únicos e as tabelas de vídeos vêm da exportação por vídeo.</li>
+    <li><b>Filtro de datas:</b> os cards usam a tabela do Studio agrupada por Data. "Últimos 28 dias" segue o padrão do YouTube Studio (28 dias fechados, até ontem). Duração média e taxa de cliques batem com o total do Studio. Espectadores únicos e as tabelas de vídeos vêm da exportação por vídeo.</li>
     <li><b>Atualizar:</b> ${api ? 'automático, todo dia às 7h. Para trazer impressões e taxa de cliques de um período, exporte do Studio (Análises › Modo avançado › agrupar por Data › .csv) e envie o arquivo.' : 'no Studio, Análises › Modo avançado › agrupar por Data › exportar .csv, e envie os arquivos. Dias repetidos são substituídos pelos números mais recentes.'}</li></ul></details>`;
   return h;
 }
