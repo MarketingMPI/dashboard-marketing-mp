@@ -652,6 +652,15 @@ def instagram(IGP, f, agora_day):
         st_desde = c.get("stories_desde")
         st_views = [x[3] for x in sts if x[3] is not None]
         n_col = sum(1 for x in c.get("colab") or [] if inP(x[0][:10]))
+        # espelho de computeIG (07/12/2026): collabs resolvidos no post do perfil dono, pelo link
+        col_ps = []
+        for x in c.get("colab") or []:
+            if not inP(x[0][:10]): continue
+            dono = next((o for o in IGP["contas"] if o["user"] == x[1]), None)
+            col_ps.append(next((q for q in dono.get("posts") or [] if q[2] == x[2]), None) if dono else None)
+        col_ok = [q for q in col_ps if q]
+        colab_agg = {"posts": n_col, "achados": len(col_ok), "views": sum(q[5] or 0 for q in col_ok),
+                     "alcance": sum(q[4] or 0 for q in col_ok), "interacoes": sum(q[10] or 0 for q in col_ok)}
         bs = c.get("bs"); bs_cobre = bool(bs) and de <= bs["de"] and ate >= bs["ate_ts"][:10]
         st_pub = (bs["stories"] + sum(1 for x in c.get("stories") or [] if x[0] > bs["ate_ts"] and inP(x[0][:10]))) if bs_cobre             else (len(sts_pub) if st_desde else None)
         por = {}
@@ -684,7 +693,7 @@ def instagram(IGP, f, agora_day):
             "seguidores_inicio": seg_ini, "seguidores_fim": seg_fim,
             "crescimento": seg_fim - seg_ini if seg_ini is not None and seg_fim is not None else None,
             "posts": len(ps) + n_col, "posts_proprios": len(ps), "posts_colab": n_col, "views_por_post": pv / len(ps) if ps else None, "interacoes_por_post": pi / len(ps) if ps else None,
-            "engajamento_posts": pi / pr * 100 if pr else None,
+            "engajamento_posts": pi / pr * 100 if pr else None, "colab_agg": colab_agg, "posts_views": pv, "posts_alcance": pr, "posts_inter": pi,
             "stories": len(sts) if st_desde else None, "stories_publicados": st_pub, "stories_desde": st_desde,
             "stories_completo": bool(st_desde) and de >= st_desde,
             "stories_pub_completo": bs_cobre or (bool(st_desde) and de >= st_desde), "stories_pub_fonte": "bs" if bs_cobre else "painel", "bs": bs,
