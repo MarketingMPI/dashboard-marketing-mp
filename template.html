@@ -1989,7 +1989,7 @@ const DL_ICON = '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20
    4. ESTADO, FILTROS E URL
    ========================================================================= */
 const TABS = [
-  {id: 'macro', nome: 'Visão Macro'}, {id: 'insights', nome: 'Insights'}, {id: 'performance', nome: 'Performance'}, {id: 'ga4', nome: 'GA4 · Site e UTMs'}, {id: 'lista', nome: 'Lead a Lead'},
+  {id: 'macro', nome: 'Visão Macro'}, {id: 'insights', nome: 'Funil'}, {id: 'performance', nome: 'Performance'}, {id: 'ga4', nome: 'GA4 · Site e UTMs'}, {id: 'lista', nome: 'Lead a Lead'},
   {id: 'consultores', nome: 'Consultores'}];   // Funil / Mapa do CRM agora é a 4ª sub-aba dos Insights (09/12/2026)   // a página Offline fica na seção 'Offline' do menu (TABS_PG)   // Perdidos agora fica dentro do Lead a Lead (10/11/2026)
 // B2B: seções em construção (sem dados do Funil Alpha; filtros B2C ficam ocultos)
 const TABS_B2B = [{id: 'mppro', nome: 'MP PRO'}, {id: 'mphub', nome: 'Usuários MP HUB'}, {id: 'aplicacao', nome: 'Aplicação Direta'}];
@@ -2387,10 +2387,10 @@ function viewMacro() {
       tip: 'Leads em aberto com atividade pendente no Pipedrive vencida (data anterior a hoje).\nÉ a situação de hoje, não tem comparação com o período anterior.\nClique para ver a lista no Lead a Lead'}),
     kpiCard({label: 'Entraram no FDS', v: fN(k.fim_de_semana), sub: pctK(k.fim_de_semana, k.leads), d: delta(k.fim_de_semana, pk.fim_de_semana, 0), tip: 'Leads que entraram no sábado ou domingo'}),
     kpiCard({label: 'Tempo até o 1º contato do consultor', cls: 'm2', v: `${f1(k.media_dias_1o_contato)}<small>dias</small>`, sub: `mediana ${fD(k.mediana_dias_1o_contato)}`, d: delta(k.media_dias_1o_contato, pk.media_dias_1o_contato, -1, fD), tip: 'Média de dias entre a entrada e o 1º contato (só leads contatados)'}),
-    kpiCard({label: 'Agendados', v: fN(k.agendados), sub: 'reuniões marcadas no período', d: delta(k.agendados, pk.agendados), tip: 'Leads que tiveram reunião MARCADA no período (entraram na etapa Reunião ou além, ou ganharam atividade de reunião), de qualquer data de entrada. Mesma conta dos Insights'}),
-    kpiCard({label: 'Reuniões', v: fN(k.reunioes), sub: 'realizadas no período', d: delta(k.reunioes, pk.reunioes), tip: 'Reuniões CONCLUÍDAS no período, cada uma conta (inclusive a 2ª reunião do mesmo lead). Mesma conta dos Insights'}),
-    kpiCard({label: 'Ganhos', v: fN(k.ganhos), sub: 'ganhos no período', d: delta(k.ganhos, pk.ganhos), tip: 'Negócios ganhos dentro do período, de qualquer data de entrada. Mesma conta dos Insights'}),
-    kpiCard({label: 'Taxa de conversão', v: fP(k.taxa_conversao), sub: `${fN(k.ganhos)} ${k.ganhos === 1 ? 'ganho' : 'ganhos'} ÷ ${fN(k.leads)} leads do período`, d: delta(k.taxa_conversao, pk.taxa_conversao, 1, fP), tip: 'Ganhos no período ÷ leads que entraram no período (mesma conta do MQL → fechamento dos Insights)'}),
+    kpiCard({label: 'Agendados', v: fN(k.agendados), sub: 'reuniões marcadas no período', d: delta(k.agendados, pk.agendados), tip: 'Leads que tiveram reunião MARCADA no período (entraram na etapa Reunião ou além, ou ganharam atividade de reunião), de qualquer data de entrada. Mesma conta da página Funil'}),
+    kpiCard({label: 'Reuniões', v: fN(k.reunioes), sub: 'realizadas no período', d: delta(k.reunioes, pk.reunioes), tip: 'Reuniões CONCLUÍDAS no período, cada uma conta (inclusive a 2ª reunião do mesmo lead). Mesma conta da página Funil'}),
+    kpiCard({label: 'Ganhos', v: fN(k.ganhos), sub: 'ganhos no período', d: delta(k.ganhos, pk.ganhos), tip: 'Negócios ganhos dentro do período, de qualquer data de entrada. Mesma conta da página Funil'}),
+    kpiCard({label: 'Taxa de conversão', v: fP(k.taxa_conversao), sub: `${fN(k.ganhos)} ${k.ganhos === 1 ? 'ganho' : 'ganhos'} ÷ ${fN(k.leads)} leads do período`, d: delta(k.taxa_conversao, pk.taxa_conversao, 1, fP), tip: 'Ganhos no período ÷ leads que entraram no período (mesma conta do MQL → fechamento da página Funil)'}),
     kpiCard({label: 'Perdidos', cls: 'red', v: fN(k.perdidos), sub: 'perdidos no período', d: delta(k.perdidos, pk.perdidos, -1), tip: 'Negócios perdidos dentro do período, de qualquer data de entrada'})
   ].join('') + '</div>';
   const vw = document.getElementById('view').clientWidth || 900;
@@ -3320,7 +3320,7 @@ function insMetaSerie(meta, g, ini) {
 }
 function viewInsMetas() {
   const CN = S.camp && CAMPANHAS[S.camp] ? CAMPANHAS[S.camp].nome : '', CP = CN ? CN.split(' · ')[0] : '';
-  let h = viewHead(CN ? `Insights · ${CN}` : 'Insights', CN ? `B2C · somente os negócios com prefixo <b>${CP}</b> · evolução de cada meta` : 'B2C · evolução de cada meta · todos os negócios do Funil Alpha · escolha TRD, DIAG, RCON ou Eventos no topo para ver só uma campanha');
+  let h = viewHead(CN ? `Funil · ${CN}` : 'Funil', CN ? `B2C · somente os negócios com prefixo <b>${CP}</b> · evolução de cada meta` : 'B2C · evolução de cada meta · todos os negócios do Funil Alpha · escolha TRD, DIAG, RCON ou Eventos no topo para ver só uma campanha');
   h += subAbas(INS_MODOS, 'metas', 'insmodo');
   const g = MPG.some(x => x[0] === S.mpG) ? S.mpG : 'mensal', ini = INS_METAS_DESDE < MIN_DAY ? MIN_DAY : INS_METAS_DESDE;
   h += `<div class="aplpx"><span>Evolução</span><div class="seg">${MPG.map(([k, l]) => `<button type="button" data-mpg="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
@@ -3672,7 +3672,7 @@ function insMetasConsHtml(P, modo, xT, CP, opt) {
   return `<details class="card mt np inscmp insmc${opt.cons ? ' consmc' : ''}"${aberto ? ' open' : ''}><summary class="ch"><div><h3>${opt.titulo || 'Funil Consultores'}${CP ? ` · ${ESC(CP)}` : ''}</h3><p>${opt.sub || 'As mesmas contas do bloco acima e dos cards, separadas por consultor (o total do funil é o bloco Metas)'} · ${fN(linhas.length)} ${linhas.length === 1 ? 'consultor' : 'consultores'} · clique para abrir ou fechar</p></div><svg class="fcc" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
     <div class="tw"><table class="t"><thead><tr><th>Consultor</th><th class="num">${opt.cons ? 'Leads' : 'MQL'}</th><th class="num">Agend.</th><th class="num">Reun.</th><th class="num">Ganhos</th>${cols.map(k => `<th class="num">${k[0]}<div class="mut" style="font-weight:400">ref. ${fP(k[2])}</div></th>`).join('')}</tr></thead>
     <tbody>${linhas.map(o => tr(o.n, o.c)).join('')}</tbody></table></div>
-    <div class="mt-n" style="padding:0 18px 14px">${opt.cons ? 'Leads = entraram no período (filtros do topo); agendados, reuniões e ganhos = o que aconteceu no período (lead de qualquer data), os mesmos números dos cartões, do ranking e dos Insights. Referência do funil: tabela de conversão sobre MQL (30% / 15% / 5%); 1º contato do consultor em menos de 1 dia: 80%.' : 'MQL = leads que entraram no período; agendamentos, reuniões e ganhos = o que aconteceu no período (lead de qualquer data de entrada), como nos cards.'} % da ref. = quanto da referência cada consultor atingiu (até 100%). A meta de 40 MQL é do B2C inteiro, por isso não é dividida por consultor.${modo === 'semanal' ? ' As taxas etapa a etapa ficam na visão Mensal.' : ''}</div></details>`;
+    <div class="mt-n" style="padding:0 18px 14px">${opt.cons ? 'Leads = entraram no período (filtros do topo); agendados, reuniões e ganhos = o que aconteceu no período (lead de qualquer data), os mesmos números dos cartões, do ranking e da página Funil. Referência do funil: tabela de conversão sobre MQL (30% / 15% / 5%); 1º contato do consultor em menos de 1 dia: 80%.' : 'MQL = leads que entraram no período; agendamentos, reuniões e ganhos = o que aconteceu no período (lead de qualquer data de entrada), como nos cards.'} % da ref. = quanto da referência cada consultor atingiu (até 100%). A meta de 40 MQL é do B2C inteiro, por isso não é dividida por consultor.${modo === 'semanal' ? ' As taxas etapa a etapa ficam na visão Mensal.' : ''}</div></details>`;
 }
 function insMetasHtml(x, CP, parcial, modo, frac) {
   const pc = (a, b) => b ? a / b * 100 : null, V = REF_VOL[modo] || REF_VOL.semanal, ff = frac || 1;
@@ -3754,7 +3754,7 @@ function insPrint() {
   fechados.forEach(d => d.open = true);
   const t0 = document.title;
   if (S.tab === 'mppro') document.title = `Insights MP PRO - ${mesNome(S.mpMes).replace('/', '-')}`;
-  else { const P = insSel().P; document.title = `Insights B2C - ${S.insModo === 'mensal' ? mesNome(P.k).replace('/', '-') : `semana ${fDM(P.de).replace('/', '-')} a ${fDM(P.fim).replace('/', '-')}`}${S.camp ? ' - ' + S.camp.toUpperCase() : ''}`; }
+  else { const P = insSel().P; document.title = `Funil B2C - ${S.insModo === 'mensal' ? mesNome(P.k).replace('/', '-') : `semana ${fDM(P.de).replace('/', '-')} a ${fDM(P.fim).replace('/', '-')}`}${S.camp ? ' - ' + S.camp.toUpperCase() : ''}`; }
   const volta = () => { fechados.forEach(d => d.open = false); document.title = t0; window.removeEventListener('afterprint', volta); };
   window.addEventListener('afterprint', volta);
   setTimeout(() => window.print(), 60);
@@ -3772,7 +3772,7 @@ function viewInsights() {
   const modo = S.insModo === 'mensal' ? 'mensal' : 'semanal', nm = INS_NOME[modo], nb = INS_BASE[modo];
   const {per, i, P} = insSel();
   const CN = S.camp && CAMPANHAS[S.camp] ? CAMPANHAS[S.camp].nome : '', CP = CN ? CN.split(' · ')[0] : '';
-  let h = viewHead(CN ? `Insights · ${CN}` : 'Insights', CN ? `B2C · somente os negócios com prefixo <b>${CP}</b> · para ver outra campanha, troque no seletor do topo` : `B2C · avaliação ${modo === 'semanal' ? 'semanal' : 'mensal'} · todos os negócios do Funil Alpha · escolha TRD, DIAG, RCON ou Eventos no topo para ver só uma campanha`,
+  let h = viewHead(CN ? `Funil · ${CN}` : 'Funil', CN ? `B2C · somente os negócios com prefixo <b>${CP}</b> · para ver outra campanha, troque no seletor do topo` : `B2C · avaliação ${modo === 'semanal' ? 'semanal' : 'mensal'} · todos os negócios do Funil Alpha · escolha TRD, DIAG, RCON ou Eventos no topo para ver só uma campanha`,
     `<button type="button" class="btn gh" data-act="ins-pdf" title="Gera um PDF desta página para a reunião">⤓ Exportar para a reunião (PDF)</button>`);
   h += subAbas(INS_MODOS, modo, 'insmodo');
   if (!P) return h + `<div class="card">${emptyBox('Sem dados')}</div>`;
@@ -3841,7 +3841,7 @@ function viewInsights() {
   // tabela 'Comparativo' saiu dos Insights B2C (pedido 13/11/2026)
   h += `<details class="mpd mt"><summary>Como ler esta página</summary><ul>
     <li><b>Semanal</b> = semana de terça a segunda; abre na última semana fechada, que termina na segunda (véspera da reunião de terça). <b>Mensal</b> = mês fechado.</li>
-    <li>Os Insights contam <b>todos os negócios do Funil Alpha</b> (inclusive contatos importados da base e negócios lançados direto em etapas avançadas), igual às outras abas. Só os negócios de teste ficam de fora e duplicados da mesma pessoa viram um lead.</li>
+    <li>Esta página conta <b>todos os negócios do Funil Alpha</b> (inclusive contatos importados da base e negócios lançados direto em etapas avançadas), igual às outras abas. Só os negócios de teste ficam de fora e duplicados da mesma pessoa viram um lead.</li>
     <li><b>Leads novos</b> e <b>contato</b> olham só os leads que entraram no período. <b>Agendamentos, reuniões, faltas, ganhos e perdas</b> contam o que aconteceu no período, com leads de qualquer data de entrada.</li>
     <li>As cores e a <b>avaliação</b> comparam com a média dos ${fN(nb)} ${nm[1]} anteriores: até 15% de diferença é normal; volumes muito pequenos (menos de 3) não são julgados. O período anterior aparece em texto.</li>
     <li>Variações sempre em % e em número. Período em andamento: a comparação é ajustada ao mesmo número de dias.</li>
@@ -4189,11 +4189,11 @@ function viewPerformance() {
     kpiCard({label: 'Investimento no período', cls: 'hero', v: fR0(t.investimento), sub: `${fR(t.investimento / dias)} por dia · ${fN(ativos.size)} ${ativos.size === 1 ? 'campanha' : 'campanhas'} com gasto`,
       d: delta(t.investimento, tp.investimento, 0, fR0), tip: `Valor gasto na Meta Ads em ${nomeSel}, no período selecionado`}),
     kpiCard({label: 'Leads no Pipedrive', v: fN(t.leads), sub: `${fN(t.contatados)} com contato · ${fN(t.agendados)} agendados`, d: delta(t.leads, tp.leads),
-      tip: 'Leads que ENTRARAM no Pipedrive no período (todo o B2C, ou só a campanha escolhida no topo) — o mesmo número da Visão Macro e dos Insights.\nOs leads contados pela Meta são ignorados.'}),
+      tip: 'Leads que ENTRARAM no Pipedrive no período (todo o B2C, ou só a campanha escolhida no topo) — o mesmo número da Visão Macro e da página Funil.\nOs leads contados pela Meta são ignorados.'}),
     custo(t.custo_lead, tp.custo_lead, 'Custo por lead', `${fN(t.leads)} leads`, 'Investimento ÷ leads que entraram no Pipedrive no período (todas as origens, como na Visão Macro)'),
     custo(t.custo_agendamento, tp.custo_agendamento, 'Custo por agendamento', `${fN(t.agendados)} ${t.agendados === 1 ? 'agendado' : 'agendados'}`, 'Investimento ÷ leads do período com reunião marcada (etapa Reunião ou além, atividade de reunião ou ganho)'),
-    custo(t.custo_reuniao, tp.custo_reuniao, 'Custo por reunião', `${fN(t.reunioes)} ${t.reunioes === 1 ? 'reunião' : 'reuniões'}`, 'Investimento ÷ reuniões realizadas no período (todas as origens, como na Visão Macro e nos Insights)'),
-    custo(t.custo_ganho, tp.custo_ganho, 'Custo por fechamento', `${fN(t.ganhos)} ${t.ganhos === 1 ? 'ganho' : 'ganhos'}`, 'Investimento ÷ ganhos no período (todas as origens, como na Visão Macro e nos Insights)'),
+    custo(t.custo_reuniao, tp.custo_reuniao, 'Custo por reunião', `${fN(t.reunioes)} ${t.reunioes === 1 ? 'reunião' : 'reuniões'}`, 'Investimento ÷ reuniões realizadas no período (todas as origens, como na Visão Macro e na página Funil)'),
+    custo(t.custo_ganho, tp.custo_ganho, 'Custo por fechamento', `${fN(t.ganhos)} ${t.ganhos === 1 ? 'ganho' : 'ganhos'}`, 'Investimento ÷ ganhos no período (todas as origens, como na Visão Macro e na página Funil)'),
     custo(t.custo_contatado, tp.custo_contatado, 'Custo por lead contatado', `${fN(t.contatados)} contatados`, 'Investimento ÷ leads do período com ao menos um contato concluído'),
     kpiCard({label: 'Lead → reunião', v: fP(t.taxa_reuniao), sub: `${fN(t.reunioes)} de ${fN(t.leads)} leads`, d: delta(t.taxa_reuniao, tp.taxa_reuniao, 1, fP), tip: '% dos leads do período que tiveram reunião'}),
     kpiCard({label: 'Cliques no anúncio', v: fN(t.cliques), sub: `CTR ${fP(t.ctr)} · CPC ${fR(t.cpc)}`, d: delta(t.cliques, tp.cliques), tip: 'Cliques no link dos anúncios (Meta).\nCTR = cliques ÷ impressões · CPC = investimento ÷ cliques'}),
@@ -4230,7 +4230,7 @@ function viewPerformance() {
     (cl.length ? cl.map(o => { const st = ST[o.c.status] || ['–', '#8a958f'];
       return `<tr><td class="wrap" style="max-width:340px"><b>${ESC(o.c.nome)}</b></td><td>${ESC(PAGAS[o.c.grupo].nome)}</td><td><span style="color:${st[1]};font-weight:600">${st[0]}</span></td>${td(fR(o.inv))}${td(fP(pctOf(o.inv, t.investimento)))}${td(fN(o.imp))}${td(fN(o.cl))}${td(fP(pctOf(o.cl, o.imp)))}${td(fR(o.cl ? o.inv / o.cl : null))}${td(fR(o.imp ? o.inv / o.imp * 1000 : null))}<td>${fDM(o.d0)} a ${fDM(o.d1)}</td></tr>`; }).join('')
       : `<tr><td colspan="11">${emptyBox('Nenhuma campanha com gasto no período')}</td></tr>`) + `</tbody></table></div></div>`;
-  h += `<div class="note mt">Os cards somam <b>todo o B2C</b> (todas as origens), com os mesmos números da Visão Macro e dos Insights; os custos dividem o investimento da Meta por esses totais. A tabela por campanha mostra quanto veio de cada campanha paga. Leads são os que <b>entraram no Pipedrive</b> no período (os números de leads da Meta são ignorados). Leads recentes ainda podem avançar, então os custos de reunião e fechamento dos últimos dias tendem a cair com o tempo.</div>`;
+  h += `<div class="note mt">Os cards somam <b>todo o B2C</b> (todas as origens), com os mesmos números da Visão Macro e da página Funil; os custos dividem o investimento da Meta por esses totais. A tabela por campanha mostra quanto veio de cada campanha paga. Leads são os que <b>entraram no Pipedrive</b> no período (os números de leads da Meta são ignorados). Leads recentes ainda podem avançar, então os custos de reunião e fechamento dos últimos dias tendem a cair com o tempo.</div>`;
   return h;
 }
 
@@ -5277,7 +5277,7 @@ function viewLista() {
   const evNome = {agendados: 'agendamento', realizadas: 'reunião', ganhos: 'ganho', perdidos: 'perda'}[S.ll.quick];
   let h = viewHead('Lead a Lead', (ev ? periodCaption(evNome) + ' · lead de qualquer data de entrada' : periodCaption()) + ' · clique numa linha para ver a jornada completa');
   const nQ = id => quickRows(id).length;
-  const seg = '<div class="seg">' + QUICK.map(([id, nome]) => `<button data-quick="${id}" class="${S.ll.quick === id ? 'on' : ''}"${LL_EVENTO[id] ? ` data-tip="${ESC('Pela data em que aconteceu no período (lead de qualquer data de entrada) · mesma conta da Visão Macro e dos Insights')}"` : ''}>${nome}<small>${fN(nQ(id))}</small></button>`).join('') + '</div>';
+  const seg = '<div class="seg">' + QUICK.map(([id, nome]) => `<button data-quick="${id}" class="${S.ll.quick === id ? 'on' : ''}"${LL_EVENTO[id] ? ` data-tip="${ESC('Pela data em que aconteceu no período (lead de qualquer data de entrada) · mesma conta da Visão Macro e da página Funil')}"` : ''}>${nome}<small>${fN(nQ(id))}</small></button>`).join('') + '</div>';
   if (S.llVolta) h += `<div class="llvolta"><span>📊 Leads do gráfico <b>${ESC(S.llVolta.nome)}</b> · ${ESC(S.llVolta.per)}${S.ll.quick === 'realizadas' ? ' · um lead com 2 reuniões aparece uma vez' : ''}</span><button type="button" class="btn gh sm" data-llvolta="1">← Voltar ao gráfico</button></div>`;
   if (perd) return h + `<div class="card np"><div class="tbar">${seg}</div></div>` + perdidosHtml() + tempoHtml();
   h += `<div class="card np"><div class="tbar">${seg}<button class="btn gh" data-act="csv-lista">${DL_ICON}Exportar CSV (${fN(list.length)})</button></div>`;
@@ -5411,7 +5411,7 @@ function funilMetasHtml(C) {
     rows += `<div class="fz-r">${band}</div>${side}`;
   });
   const tot = pc(e.ganhos, L), sT = st(tot, REF_PRU.ga);
-  return `<div class="card fz"><div class="ch"><div><h3>Funil de conversão × metas</h3><p>${periodCaption()} · leads que entraram no período; agendadas, realizadas e fechamentos que aconteceram no período (mesmos números da Visão Macro e dos Insights)</p></div></div>
+  return `<div class="card fz"><div class="ch"><div><h3>Funil de conversão × metas</h3><p>${periodCaption()} · leads que entraram no período; agendadas, realizadas e fechamentos que aconteceram no período (mesmos números da Visão Macro e da página Funil)</p></div></div>
     <div class="fz-g"><div class="fz-h">Funil</div><div class="fz-h">Metas</div>${rows}</div>
     <div class="fz-t"><span>Do lead ao fechamento</span><b>${fT(tot)}</b><small>meta ${fP(REF_PRU.ga)} · ${fN(e.ganhos)} de ${fN(L)} leads</small>${pill(L ? sT : null)}</div>
     <p class="fz-leg">Taxa entre etapas: verde = bateu a meta, amarelo = 85–99%, vermelho = abaixo de 85%. Meta proporcional = MQL do período × taxa sobre o MQL (agendadas 30%, realizadas 15%, fechamentos 5%).</p></div>`;
@@ -5421,7 +5421,7 @@ function funilMetasHtml(C) {
 function viewFunil() {
   const C = cur(), k = C.res.kpis, E = C.res.etapas;
   const CN = S.camp && CAMPANHAS[S.camp] ? CAMPANHAS[S.camp].nome : '';
-  let h = viewHead(CN ? `Insights · ${CN}` : 'Insights', periodCaption() + ' · Funil / Mapa do CRM · etapa por etapa no B2C Funil Alpha');
+  let h = viewHead(CN ? `Funil · ${CN}` : 'Funil', periodCaption() + ' · Funil / Mapa do CRM · etapa por etapa no B2C Funil Alpha');
   h += subAbas(INS_MODOS, 'funil', 'insmodo');
   if (!k.leads) return h + `<div class="card">${emptyBox()}</div>`;
   h += funilMetasHtml(C);
