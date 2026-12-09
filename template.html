@@ -4393,6 +4393,39 @@ function pfGrupoCard(g, tot, cw, quando, linha) {
   return `<div class="card pfc" style="border-left:4px solid ${PF_COR[g.id]}"><div class="ch"><div><h3>${ESC(PAGAS[g.id].nome)}</h3><p>${sub}</p></div></div>
     <div class="kpis">${ks.join('')}</div><div class="kpis k4x" style="margin-top:14px">${ks2.join('')}</div><div class="mt"><div class="lg" style="justify-content:flex-start;margin:0 0 4px"><span><i style="background:#b4d6c6"></i>Investimento por dia (todas as campanhas do grupo)</span><span><i style="background:#c98a1b"></i>Leads no Pipedrive</span></div>${pfCampChart({porDia}, cw)}</div>${tab}${leadsHtml}</div>`;
 }
+
+
+/* ---- MP PRO (B2B) ---- */
+const fX = v => v == null ? '–' : new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(v);
+const fRc = v => v == null ? '–' : fR(v / 100), fRc0 = v => v == null ? '–' : fR0(v / 100);
+const MOTIVO_NOME = {refused_bank: 'Recusa do banco emissor', insufficient_funds: 'Saldo ou limite insuficiente', subscription_canceled: 'Assinatura cancelada',
+  nao_informado: 'Não informado (Pix automático)', pix_aguardando: 'Pix aguardando pagamento'};
+const motivoNome = m => m ? (MOTIVO_NOME[m] || m) : '–';
+const MESN = ym => `${MES[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
+const METN = {pix: 'Pix aut.', cartao: 'Cartão'};
+/* Funil da campanha MP PRO no padrão visual do painel (25/11/2026, pedido do usuário): faixas em trapézio à esquerda,
+   eficiência entre etapas; à direita custo por unidade de cada etapa e as conversões até a assinatura. Mesmos números
+   do funil anterior (mídia Perpétuo + assinaturas na Kiwify). */
+function mpFunnel2(m, novas) {
+  const st = [['Impressões', 'exibições do anúncio', m.impressoes, 'viram'], ['Cliques no link', 'clicaram no anúncio', m.cliques, 'clicaram'],
+    ['Visitas à página', 'carregaram a página', m.visitas, 'chegaram à página'], ['Checkouts iniciados', 'abriram o checkout', m.checkouts, 'abriram o checkout'],
+    ['Assinaturas na Kiwify', 'pagamento aprovado', novas, 'assinaram']];
+  const fef = v => v == null ? '–' : v > 100 ? '100% ⚠' : (v < 1 ? new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 2, minimumFractionDigits: 2}).format(v) + '%' : fP(v));
+  const W = [100, 84, 70, 57, 45], COR = ['#f3e9c8', '#e4d6a7', '#d9c795', '#3a3226', '#12100c'], TXT = ['#12100c', '#12100c', '#12100c', '#e4d6a7', '#e4d6a7'];   // cores MP PRO
+  let fun = '';
+  st.forEach(([n, d, v, verbo], i) => {
+    if (i) { const an = st[i - 1], ef = pctOf(v, an[2]);
+      fun += `<div class="evz-c"><div class="fz-cv" data-tip="${ESC(`${n} ÷ ${an[0].toLowerCase()}: ${fN(v)} ÷ ${fN(an[2])}`)}"><b>▼ ${fef(ef)}</b> ${verbo}</div></div>`; }
+    const wb = W[i + 1] ?? W[i] * 0.74, ins = (W[i] - wb) / 2 / W[i] * 100;
+    fun += `<div class="evz-r"><div class="evz-b" style="width:${W[i]}%;clip-path:polygon(0 0,100% 0,${(100 - ins).toFixed(2)}% 100%,${ins.toFixed(2)}% 100%);background:${COR[i]};color:${TXT[i]}" data-tip="${ESC(`${n}: ${fN(v)} · ${d}`)}"><span>${n}</span><b>${fN(v)}</b></div></div>`;
+  });
+  const custo = st.map(([n, , v]) => `<div class="mpz-c"><span>${n}</span><b>${v ? fRc(m.investimento / v) : '–'}</b><small>${n === 'Assinaturas na Kiwify' ? 'por assinatura (CAC)' : 'por unidade'}</small></div>`).join('');
+  const conv = [[pctOf(novas, st[0][2]), 'impressão → assinatura'], [pctOf(novas, st[1][2]), 'clique → assinatura'], [pctOf(novas, st[2][2]), 'visita → assinatura'], [pctOf(novas, st[3][2]), 'checkout → assinatura']]
+    .map(([v, l]) => `<div><b>${fef(v)}</b>${l}</div>`).join('');
+  return `<div class="evd2 mpz"><div class="evz">${fun}</div><div class="mpz-s"><div class="fz-h">Custo por etapa · ${fRc(m.investimento)} investidos</div><div class="mpz-g">${custo}</div>
+    <div class="fz-h" style="margin-top:14px">Conversão até a assinatura</div><div class="mpet">${conv}</div>
+    <p class="fz-leg">Taxa entre etapas = volume da etapa ÷ etapa anterior. A última etapa é a venda registrada na Kiwify, não a atribuição do pixel (o pixel do Meta atribuiu ${fN(m.compras_pixel)}).</p></div></div>`;
+}
 function mpFunnel(m, novas) {
   const st = [['Impressões', 'Exibições do anúncio', m.impressoes], ['Cliques no link', 'Clicaram no anúncio', m.cliques],
     ['Visitas à página', 'Carregaram a página de destino', m.visitas], ['Checkouts iniciados', 'Abriram o checkout', m.checkouts],
