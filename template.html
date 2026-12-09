@@ -4369,15 +4369,18 @@ function pfGrupoCard(g, tot, cw, quando, linha) {
   for (const o of g.camps) { for (const [d, x] of o.porDia) { const y = porDia.get(d) || {inv: 0, l: 0}; y.inv += x.inv; y.l += x.l; porDia.set(d, y); }
     if (o.d0 && (!d0 || o.d0 < d0)) d0 = o.d0; if (o.d1 && (!d1 || o.d1 > d1)) d1 = o.d1; }
   const diasGasto = [...porDia.values()].filter(x => x.inv > 0).length, share = tot.investimento ? g.investimento / tot.investimento * 100 : null;
-  const ks = [
+  const pl = (n, s, p) => `${fN(n)} ${n === 1 ? s : p}`;
+  const ks = [   // 1ª linha = volume; 2ª linha = custo de cada etapa (pedido do usuário 09/12/2026: sem cliques e impressões)
     kp('Investimento', fR(g.investimento), `${share != null ? fP(share) + ' do total · ' : ''}${diasGasto ? fR(g.investimento / diasGasto) + ' por dia com gasto' : 'sem gasto'}`, 'Valor gasto na Meta pelas campanhas deste grupo no período do topo'),
     kp('Leads no Pipedrive', fN(g.leads), `${fN(g.contatados)} com contato`, 'Leads que ENTRARAM no Pipedrive no período com o prefixo deste grupo no título'),
-    kp('Custo por lead', fR(g.custo_lead), `${fN(g.leads)} leads`, 'Investimento do grupo ÷ leads do grupo'),
-    kp('Agendados', fN(g.agendados), `custo ${fR(g.custo_agendamento)}`, 'Reuniões agendadas no período, de leads deste grupo (lead de qualquer data)'),
-    kp('Reuniões realizadas', fN(g.reunioes), `custo ${fR(g.custo_reuniao)}`, 'Reuniões realizadas no período, de leads deste grupo'),
-    kp('Fechamentos', fN(g.ganhos), `custo ${fR(g.custo_ganho)}`, 'Ganhos no período, de leads deste grupo'),
-    kp('Cliques no anúncio', fN(g.cliques), `CTR ${fP(g.ctr)} · CPC ${fR(g.cpc)}`, 'Cliques no link dos anúncios (Meta).\nCTR = cliques ÷ impressões · CPC = investimento ÷ cliques'),
-    kp('Impressões', fN(g.impressoes), `CPM ${fR(g.cpm)}`, 'Vezes que os anúncios apareceram (Meta).\nCPM = custo por mil impressões')];
+    kp('Agendados', fN(g.agendados), 'reuniões marcadas no período', 'Reuniões agendadas no período, de leads deste grupo (lead de qualquer data)'),
+    kp('Reuniões realizadas', fN(g.reunioes), 'realizadas no período', 'Reuniões realizadas no período, de leads deste grupo'),
+    kp('Ganhos', fN(g.ganhos), 'fechamentos no período', 'Ganhos (fechamentos) no período, de leads deste grupo')];
+  const ks2 = [
+    kp('Custo por lead', fR(g.custo_lead), pl(g.leads, 'lead', 'leads'), 'Investimento do grupo ÷ leads do grupo'),
+    kp('Custo por agendamento', fR(g.custo_agendamento), pl(g.agendados, 'agendado', 'agendados'), 'Investimento do grupo ÷ reuniões agendadas no período'),
+    kp('Custo por reunião realizada', fR(g.custo_reuniao), pl(g.reunioes, 'reunião', 'reuniões'), 'Investimento do grupo ÷ reuniões realizadas no período'),
+    kp('Custo por ganho', fR(g.custo_ganho), pl(g.ganhos, 'ganho', 'ganhos'), 'Investimento do grupo ÷ ganhos (fechamentos) no período')];
   const tab = `<div class="mt"><h4 class="insmh" style="margin:0 0 8px">Campanhas do grupo</h4><div class="tw"><table class="t stk"><thead><tr><th>Campanha</th><th>Situação</th><th class="num">Investimento</th><th class="num">Leads</th><th class="num">Custo/lead</th><th class="num">Agendados</th><th class="num">Custo/agend.</th><th class="num">Reuniões</th><th class="num">Custo/reunião</th><th class="num">Ganhos</th><th class="num">Custo/ganho</th><th class="num">CTR</th><th class="num">CPC</th><th>Gasto entre</th></tr></thead><tbody>` +
     g.camps.map(o => linha(o)).join('') + (g.camps.length > 1 ? linha(Object.assign({}, g, {rot: 'Total do grupo'}), 't') : '') + `</tbody></table></div></div>`;
   const L = g.camps.flatMap(o => o.lista.map(l => [l, o])).sort((a, b) => String(b[0].e).localeCompare(String(a[0].e)));
@@ -4388,7 +4391,7 @@ function pfGrupoCard(g, tot, cw, quando, linha) {
     `</tbody></table></div></details>` : '';
   const sub = `${fN(g.n)} ${g.n === 1 ? 'campanha' : 'campanhas'} com o mesmo prefixo no Pipedrive${d0 ? ` · gasto de ${d0 === d1 ? fDM(d0) : `${fDM(d0)} a ${fDM(d1)}`} · ${fN(diasGasto)} ${diasGasto === 1 ? 'dia' : 'dias'} com gasto` : ' · sem gasto no período'}`;
   return `<div class="card pfc" style="border-left:4px solid ${PF_COR[g.id]}"><div class="ch"><div><h3>${ESC(PAGAS[g.id].nome)}</h3><p>${sub}</p></div></div>
-    <div class="kpis k4x">${ks.join('')}</div><div class="mt"><div class="lg" style="justify-content:flex-start;margin:0 0 4px"><span><i style="background:#b4d6c6"></i>Investimento por dia (todas as campanhas do grupo)</span><span><i style="background:#c98a1b"></i>Leads no Pipedrive</span></div>${pfCampChart({porDia}, cw)}</div>${tab}${leadsHtml}</div>`;
+    <div class="kpis">${ks.join('')}</div><div class="kpis k4x" style="margin-top:14px">${ks2.join('')}</div><div class="mt"><div class="lg" style="justify-content:flex-start;margin:0 0 4px"><span><i style="background:#b4d6c6"></i>Investimento por dia (todas as campanhas do grupo)</span><span><i style="background:#c98a1b"></i>Leads no Pipedrive</span></div>${pfCampChart({porDia}, cw)}</div>${tab}${leadsHtml}</div>`;
 }
 function mpFunnel(m, novas) {
   const st = [['Impressões', 'Exibições do anúncio', m.impressoes], ['Cliques no link', 'Clicaram no anúncio', m.cliques],
