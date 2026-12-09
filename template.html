@@ -5426,23 +5426,7 @@ function viewFunil() {
   h += subAbas(INS_MODOS, 'funil', 'insmodo');
   if (!k.leads) return h + `<div class="card">${emptyBox()}</div>`;
   h += funilMetasHtml(C);
-  const act = S.etapas.map(Number), EF = E.filter(e => FLOW.includes(Number(e.id)));  // Cultivo fora do funil
-  const sf = '<div class="sf">' + EF.map(e => {
-    const st = act.length ? (act.includes(e.id) ? ' sel' : ' dim') : '';
-    const tip = `${stageName(e.id)}\nEntraram: ${fN(e.passaram)} (${fP(pctOf(e.passaram, k.leads))} dos leads)\nAvançaram para a próxima: ${fN(e.avancaram)} (${fP(pctOf(e.avancaram, e.passaram))})\nAinda estão na etapa: ${fN(e.atuais)}\nSaíram sem avançar (perdidos, Cultivo ou voltaram): ${fN(e.sem_avancar)}\nMédia até avançar: ${fD(e.media_dias_ate_avancar)}\nClique para filtrar a etapa atual`;
-    return `<div class="sfr${st}" data-xf="etapas" data-v="${e.id}" data-tip="${ESC(tip)}"><span class="sfn">${ESC(stageName(e.id))}</span>
-      <span class="sft"><span class="p" style="width:${100 * e.passaram / k.leads}%"></span><span class="v" style="width:${100 * e.avancaram / k.leads}%"></span><span class="a" style="left:${100 * e.avancaram / k.leads}%;width:${100 * e.atuais / k.leads}%"></span></span>
-      <span class="sfv" style="white-space:nowrap"><b>${fN(e.passaram)}</b> entraram · <b>${fN(e.avancaram)}</b> avançaram · <b>${fN(e.atuais)}</b> ainda estão · <b>${fD(e.media_dias_ate_avancar)}</b> até avançar</span></div>`;
-  }).join('') + '</div>';
-  // "Mapa do CRM: etapas do Pipedrive" saiu da página (pedido 11/11/2026); a tabela Mapa de etapas segue abaixo
-  const cols = [{k: 'et', t: 'Etapa'}, {k: 'en', t: 'Entraram', num: 1, tip: 'Leads do período que estiveram na etapa em algum momento'},
-    {k: 'av', t: 'Avançaram', num: 1, tip: 'Foram para uma etapa seguinte do funil (em Fechamento: ganhos)'}, {k: 'pa', t: '% avanço', num: 1, tip: 'Avançaram ÷ entraram'},
-    {k: 'at', t: 'Ainda estão', num: 1, tip: 'Abertos que estão na etapa agora'}, {k: 'sa', t: 'Saíram sem avançar', num: 1, tip: 'Perdidos na etapa, enviados ao Cultivo ou que voltaram de etapa'},
-    {k: 'ma', t: 'Média até avançar', num: 1, tip: 'Dias, em média, da entrada na etapa até chegar à próxima (só quem avançou)'},
-    {k: 'mt', t: 'Tempo médio atual', num: 1, tip: 'Há quantos dias, em média, quem ainda está na etapa entrou nela'}];
-  h += `<div class="g mt"><div class="card np"><div class="ch"><div><h3>Mapa de etapas</h3><p>Quantos entraram, avançaram e ainda estão em cada etapa, e quanto tempo levam para ir à próxima</p></div></div><div class="tw"><table class="t">${thead(cols.map(c => ({...c, nosort: 1})), null, 'x')}<tbody>` +
-    EF.map(e => `<tr><td>${stagePill(e.id)}</td><td class="num b">${fN(e.passaram)}</td><td class="num">${fN(e.avancaram)}</td><td class="num"><span class="dbar"><i style="width:${pctOf(e.avancaram, e.passaram) || 0}%"></i></span>${fP(pctOf(e.avancaram, e.passaram))}</td><td class="num b">${fN(e.atuais)}</td><td class="num muted">${fN(e.sem_avancar)}</td><td class="num b">${fD(e.media_dias_ate_avancar)}</td><td class="num">${fD(e.media_dias_atual)}</td></tr>`).join('') +
-    `<tr class="tot"><td>Total</td><td class="num muted" colspan="7">${fN(k.leads)} leads no período · ${fN(EF.reduce((a, e) => a + e.atuais, 0))} abertos no funil · ${fN(k.ganhos)} ganhos · ${fN(k.perdidos)} perdidos</td></tr></tbody></table></div></div>`;
+  // Mapa de etapas saiu da página (pedido do usuário, 09/12/2026); fica só o Consultor × Etapa abaixo do funil
   // heatmap consultor × etapa (atuais)
   const cons = C.res.consultores.map(c => c.consultor), M = new Map();
   const LP = new Map();  // perdidos por consultor (leads do período já perdidos)
@@ -5465,7 +5449,7 @@ function viewFunil() {
     })() + `</tr>`;
   }
   hm += '</tbody></table>';
-  h += `<div class="card"><div class="ch"><div><h3>Consultor × Etapa</h3><p>Leads abertos (atuais) em cada etapa e leads do período já perdidos · clique numa célula para filtrar</p></div></div><div class="tw">${hm}</div></div></div>`;
+  h += `<div class="g mt"><div class="card"><div class="ch"><div><h3>Consultor × Etapa</h3><p>Leads abertos (atuais) em cada etapa e leads do período já perdidos · clique numa célula para filtrar</p></div></div><div class="tw">${hm}</div></div></div>`;
   return h;
 }
 
