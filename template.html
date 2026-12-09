@@ -4339,88 +4339,56 @@ function viewPerfCamps(pf, M) {
   if (!X.camps.length) return h + `<div class="card">${emptyBox('Nenhuma campanha com gasto ou leads no período', 'Escolha outro período no topo.')}</div>`;
   const td = (v, x) => `<td class="num${x ? ' ' + x : ''}">${v}</td>`;
   const quando = o => o.d0 ? (o.d0 === o.d1 ? fDM(o.d0) : `${fDM(o.d0)} a ${fDM(o.d1)}`) : 'sem gasto no período';
-  const linha = (o, tipo) => `<tr${tipo === 'g' ? ' class="pfgr"' : tipo === 't' ? ' class="tot"' : ` data-pfsel="${ESC(pfId(o))}" title="Ver todos os dados desta campanha"`}>
-    <td class="wrap" style="max-width:330px">${tipo === 'g' ? `<span class="igdot" style="background:${PF_COR[o.id]}"></span>${ESC(PAGAS[o.id].nome)} <span class="muted" style="font-weight:400">· ${fN(o.n)} ${o.n === 1 ? 'campanha' : 'campanhas'}</span>` : tipo === 't' ? 'Total das campanhas' : `<b>${ESC(pfNome(o))}</b>`}</td>
+  const linha = (o, tipo) => `<tr${tipo === 'g' ? ' class="pfgr"' : tipo === 't' ? ' class="tot"' : ''}>
+    <td class="wrap" style="max-width:330px">${tipo === 'g' ? `<span class="igdot" style="background:${PF_COR[o.id]}"></span>${ESC(PAGAS[o.id].nome)} <span class="muted" style="font-weight:400">· ${fN(o.n)} ${o.n === 1 ? 'campanha' : 'campanhas'}</span>` : tipo === 't' ? ESC(o.rot || 'Total das campanhas') : `<b>${ESC(pfNome(o))}</b>`}</td>
     <td>${tipo ? '' : pfSt(o)}</td>${td(fR(o.investimento), 'b')}${td(fN(o.leads))}${td(fR(o.custo_lead))}${td(fN(o.agendados))}${td(fR(o.custo_agendamento))}${td(fN(o.reunioes))}${td(fR(o.custo_reuniao))}${td(fN(o.ganhos))}${td(fR(o.custo_ganho))}${td(fP(o.ctr))}${td(fR(o.cpc))}<td>${tipo ? '' : quando(o)}</td></tr>`;
   const tot = {investimento_centavos: 0, impressoes: 0, cliques: 0, leads: 0, agendados: 0, reunioes: 0, ganhos: 0};
   for (const g of X.grupos) for (const k in tot) tot[k] += g[k];
   const inv = tot.investimento_centavos / 100, by = n => n && !lat ? inv / n : null;
   Object.assign(tot, {investimento: inv, custo_lead: by(tot.leads), custo_agendamento: by(tot.agendados), custo_reuniao: by(tot.reunioes), custo_ganho: by(tot.ganhos),
     ctr: tot.impressoes ? tot.cliques / tot.impressoes * 100 : null, cpc: tot.cliques ? inv / tot.cliques : null});
-  // Miniblocos (09/12/2026, pedido do usuário): um por campanha; 'Todas' = comparativo; escolher um = todos os dados só dela
-  const lista = X.grupos.flatMap(g => g.camps.map(o => [o, g]));
-  const achou = S.pfCamp ? lista.find(([o]) => pfId(o) === S.pfCamp) : null;
+  // Miniblocos por GRUPO (09/12/2026, pedido do usuário): sem 'Todas'; as campanhas de mesmo prefixo (TRD, DIAG, ISCA) ficam
+  // juntas num bloco só. Escolher um bloco = todos os dados do grupo + as campanhas dele numa tabela + os leads.
   const chip = (id, cor, nome, linha2, valores, on) => `<button type="button" class="pfch${on ? ' on' : ''}" data-pfsel="${ESC(id)}" aria-pressed="${on}" style="--c:${cor}" title="${ESC(nome)}"><b>${ESC(nome)}</b><small>${linha2}</small><span class="pfv">${valores}</span></button>`;
-  const stDot = o => { const s = o.ci < 0 ? ['sem campanha', '#b5c0bb'] : PF_ST[o.c.status] || [o.c.status ? o.c.status.toLowerCase() : 'situação desconhecida', '#69727d']; return `<i class="pfd" style="background:${s[1]}"></i>${ESC(s[0])}`; };
-  h += `<div class="pfchips" role="radiogroup" aria-label="Campanha">` +
-    chip('', '#1c1c1c', 'Todas as campanhas', `comparativo · ${fN(lista.length)} ${lista.length === 1 ? 'campanha' : 'campanhas'}`, `${fR0(tot.investimento)} · ${fN(tot.leads)} leads`, !achou) +
-    lista.map(([o, g]) => chip(pfId(o), PF_COR[g.id], pfNome(o), `${stDot(o)} · ${ESC(PAGAS[g.id].nome)}`, `${fR0(o.investimento)} · ${fN(o.leads)} ${o.leads === 1 ? 'lead' : 'leads'}`, achou && achou[0] === o)).join('') + '</div>';
-  if (S.pfCamp && !achou) h += `<div class="note">A campanha escolhida não teve gasto nem leads neste período: mostrando todas. Escolha outra campanha acima ou mude o período no topo.</div>`;
-  if (achou) {
-    const vw = document.getElementById('view').clientWidth || 900;
-    return h + pfCampCard(achou[0], achou[1], vw - 80, quando) + `<div class="note mt">Os leads são ligados à campanha assim: o título no Pipedrive diz o grupo (TRD, DIAG ou ISCA); a campanha é a do grupo que estava gastando no dia em que o lead entrou (se duas gastaram no mesmo dia, a de maior gasto). Agendados, reuniões e fechamentos contam no período em que aconteceram e vão para a campanha de entrada do lead. Os leads contados pela Meta são ignorados.</div>`;
-  }
-  h += `<div class="card np"><div class="ch"><div><h3>Comparativo das campanhas</h3><p>Uma linha por campanha da Meta, agrupadas por grupo · leads = entraram no Pipedrive no período; agendados, reuniões e fechamentos = aconteceram no período · clique numa campanha (aqui ou nos blocos acima) para ver todos os dados dela</p></div></div>
-    <div class="tw"><table class="t stk"><thead><tr><th>Campanha</th><th>Situação</th><th class="num">Investimento</th><th class="num">Leads</th><th class="num">Custo/lead</th><th class="num">Agendados</th><th class="num">Custo/agend.</th><th class="num">Reuniões</th><th class="num">Custo/reunião</th><th class="num">Ganhos</th><th class="num">Custo/ganho</th><th class="num">CTR</th><th class="num">CPC</th><th>Gasto entre</th></tr></thead><tbody>` +
-    X.grupos.map(g => linha(g, 'g') + g.camps.map(o => linha(o)).join('')).join('') + (X.grupos.length > 1 ? linha(tot, 't') : '') + `</tbody></table></div></div>`;
+  const nAt = g => g.camps.filter(o => o.ci >= 0 && o.c.status === 'ACTIVE').length;
+  const gsel = X.grupos.find(g => g.id === S.pfCamp) || X.grupos[0];
+  h += `<div class="pfchips" role="radiogroup" aria-label="Grupo de campanhas">` + X.grupos.map(g => chip(g.id, PF_COR[g.id], PAGAS[g.id].nome,
+    `${fN(g.n)} ${g.n === 1 ? 'campanha' : 'campanhas'}${nAt(g) ? ` · <i class="pfd" style="background:#00a611"></i>${fN(nAt(g))} ${nAt(g) === 1 ? 'ativa' : 'ativas'}` : ' · nenhuma ativa'}`,
+    `${fR0(g.investimento)} · ${fN(g.leads)} ${g.leads === 1 ? 'lead' : 'leads'}`, g === gsel)).join('') + '</div>';
+  if (S.pfCamp && PAGAS[S.pfCamp] && S.pfCamp !== gsel.id) h += `<div class="note">${ESC(PAGAS[S.pfCamp].nome)} não teve gasto nem leads neste período: mostrando ${ESC(PAGAS[gsel.id].nome)}.</div>`;
+  const vw = document.getElementById('view').clientWidth || 900;
+  h += pfGrupoCard(gsel, tot, vw - 80, quando, linha);
   h += `<div class="note mt">Como cada lead é ligado a uma campanha: o título no Pipedrive diz o grupo (TRD, DIAG ou ISCA); a campanha é a do grupo que estava gastando no dia em que o lead entrou (se duas gastaram no mesmo dia, a de maior gasto). Agendados, reuniões e fechamentos contam no período em que aconteceram e vão para a campanha de entrada do lead. A soma das campanhas de cada grupo é igual ao grupo na Visão geral; leads de outras origens (indicação, RCON, eventos) não entram aqui. Os leads contados pela Meta são ignorados.</div>`;
   return h;
 }
-/* Todos os dados de UMA campanha (miniblock escolhido): 8 indicadores, gasto × leads por dia e os leads que vieram dela. */
-function pfCampCard(o, g, cw, quando) {
+/* Todos os dados de UM GRUPO de campanhas (miniblock escolhido): 8 indicadores do grupo, gasto × leads por dia (todas as
+   campanhas do grupo somadas), tabela com cada campanha do grupo e os leads que vieram delas. */
+function pfGrupoCard(g, tot, cw, quando, linha) {
   const kp = (label, v, sub, tip) => kpiCard({label, v, sub, tip});
-    const sem = o.ci < 0, share = g.investimento ? o.investimento / g.investimento * 100 : null;
-    const sub = sem ? `Leads com título ${({trd: "'TRD |'", diag: "'DIAG |'", isca: "'[ISCA'"})[o.grupo]} que entraram num dia sem gasto de nenhuma campanha do grupo (nem nos 3 dias anteriores)`
-      : `${o.d0 ? `gasto de ${quando(o)} · ${fN(o.diasGasto)} ${o.diasGasto === 1 ? 'dia' : 'dias'} com gasto` : 'sem gasto no período (aparece pelos agendamentos, reuniões ou fechamentos de leads que vieram dela)'}`;
-    const ks = [
-      kp('Investimento', fR(o.investimento), sem ? 'sem mídia atribuída' : `${share != null ? fP(share) + ' do grupo · ' : ''}${o.diasGasto ? fR(o.investimento / o.diasGasto) + ' por dia com gasto' : ''}`, 'Valor gasto na Meta por esta campanha no período do topo'),
-      kp('Leads no Pipedrive', fN(o.leads), `${fN(o.contatados)} com contato`, 'Leads que ENTRARAM no Pipedrive no período e vieram desta campanha (grupo do título + campanha do grupo que estava gastando no dia da entrada)'),
-      kp('Custo por lead', fR(o.custo_lead), `${fN(o.leads)} leads`, 'Investimento da campanha ÷ leads que vieram dela'),
-      kp('Agendados', fN(o.agendados), `custo ${fR(o.custo_agendamento)}`, 'Reuniões agendadas no período, de leads que vieram desta campanha (lead de qualquer data)'),
-      kp('Reuniões realizadas', fN(o.reunioes), `custo ${fR(o.custo_reuniao)}`, 'Reuniões realizadas no período, de leads que vieram desta campanha'),
-      kp('Fechamentos', fN(o.ganhos), `custo ${fR(o.custo_ganho)}`, 'Ganhos no período, de leads que vieram desta campanha'),
-      kp('Cliques no anúncio', fN(o.cliques), `CTR ${fP(o.ctr)} · CPC ${fR(o.cpc)}`, 'Cliques no link dos anúncios (Meta).\nCTR = cliques ÷ impressões · CPC = investimento ÷ cliques'),
-      kp('Impressões', fN(o.impressoes), `CPM ${fR(o.cpm)}`, 'Vezes que os anúncios apareceram (Meta).\nCPM = custo por mil impressões')];
-    const L = o.lista.slice().sort((a, b) => String(b.e).localeCompare(String(a.e)));
-    const sit = l => l.s === 'won' ? statusPill('won') : l.s === 'lost' ? `${statusPill('lost')}<div class="mut">${ESC(l.lr || 'Sem motivo informado')}</div>` : stagePill(l.sg);
-    const leadsHtml = L.length ? `<details class="pfl" open><summary>Os ${fN(L.length)} ${L.length === 1 ? 'lead que entrou' : 'leads que entraram'} por esta campanha no período</summary>
-      <div class="tw" style="max-height:420px;margin-top:8px"><table class="t stk"><thead><tr><th>Entrada</th><th>Lead</th><th>Situação no Pipedrive</th><th>Consultor</th></tr></thead><tbody>` +
-      L.map(l => `<tr data-lead="${l.id}"><td>${fDMT(l.e)}<span class="wd">${WD[weekday(l.e.slice(0, 10))]}</span></td><td style="max-width:260px">${leadCell(l)}</td><td class="wrap" style="max-width:240px">${sit(l)}</td><td class="wrap" style="max-width:160px">${ESC(l.c || '–')}</td></tr>`).join('') +
-      `</tbody></table></div></details>` : '';
-    return `<div class="card pfc" id="pfc-${o.key}"><div class="ch"><div><h3>${pfSt(o)}${ESC(pfNome(o))} <small>${ESC(PAGAS[o.grupo].nome)}</small></h3><p>${sub}</p></div></div>
-      <div class="kpis k4x">${ks.join('')}</div><div class="mt"><div class="lg" style="justify-content:flex-start;margin:0 0 4px"><span><i style="background:#b4d6c6"></i>Investimento por dia</span><span><i style="background:#c98a1b"></i>Leads no Pipedrive</span></div>${pfCampChart(o, cw)}</div>${leadsHtml}</div>`;
-  }
-
-/* ---- MP PRO (B2B) ---- */
-const fX = v => v == null ? '–' : new Intl.NumberFormat('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(v);
-const fRc = v => v == null ? '–' : fR(v / 100), fRc0 = v => v == null ? '–' : fR0(v / 100);
-const MOTIVO_NOME = {refused_bank: 'Recusa do banco emissor', insufficient_funds: 'Saldo ou limite insuficiente', subscription_canceled: 'Assinatura cancelada',
-  nao_informado: 'Não informado (Pix automático)', pix_aguardando: 'Pix aguardando pagamento'};
-const motivoNome = m => m ? (MOTIVO_NOME[m] || m) : '–';
-const MESN = ym => `${MES[+ym.slice(5, 7) - 1]}/${ym.slice(2, 4)}`;
-const METN = {pix: 'Pix aut.', cartao: 'Cartão'};
-/* Funil da campanha MP PRO no padrão visual do painel (25/11/2026, pedido do usuário): faixas em trapézio à esquerda,
-   eficiência entre etapas; à direita custo por unidade de cada etapa e as conversões até a assinatura. Mesmos números
-   do funil anterior (mídia Perpétuo + assinaturas na Kiwify). */
-function mpFunnel2(m, novas) {
-  const st = [['Impressões', 'exibições do anúncio', m.impressoes, 'viram'], ['Cliques no link', 'clicaram no anúncio', m.cliques, 'clicaram'],
-    ['Visitas à página', 'carregaram a página', m.visitas, 'chegaram à página'], ['Checkouts iniciados', 'abriram o checkout', m.checkouts, 'abriram o checkout'],
-    ['Assinaturas na Kiwify', 'pagamento aprovado', novas, 'assinaram']];
-  const fef = v => v == null ? '–' : v > 100 ? '100% ⚠' : (v < 1 ? new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 2, minimumFractionDigits: 2}).format(v) + '%' : fP(v));
-  const W = [100, 84, 70, 57, 45], COR = ['#f3e9c8', '#e4d6a7', '#d9c795', '#3a3226', '#12100c'], TXT = ['#12100c', '#12100c', '#12100c', '#e4d6a7', '#e4d6a7'];   // cores MP PRO
-  let fun = '';
-  st.forEach(([n, d, v, verbo], i) => {
-    if (i) { const an = st[i - 1], ef = pctOf(v, an[2]);
-      fun += `<div class="evz-c"><div class="fz-cv" data-tip="${ESC(`${n} ÷ ${an[0].toLowerCase()}: ${fN(v)} ÷ ${fN(an[2])}`)}"><b>▼ ${fef(ef)}</b> ${verbo}</div></div>`; }
-    const wb = W[i + 1] ?? W[i] * 0.74, ins = (W[i] - wb) / 2 / W[i] * 100;
-    fun += `<div class="evz-r"><div class="evz-b" style="width:${W[i]}%;clip-path:polygon(0 0,100% 0,${(100 - ins).toFixed(2)}% 100%,${ins.toFixed(2)}% 100%);background:${COR[i]};color:${TXT[i]}" data-tip="${ESC(`${n}: ${fN(v)} · ${d}`)}"><span>${n}</span><b>${fN(v)}</b></div></div>`;
-  });
-  const custo = st.map(([n, , v]) => `<div class="mpz-c"><span>${n}</span><b>${v ? fRc(m.investimento / v) : '–'}</b><small>${n === 'Assinaturas na Kiwify' ? 'por assinatura (CAC)' : 'por unidade'}</small></div>`).join('');
-  const conv = [[pctOf(novas, st[0][2]), 'impressão → assinatura'], [pctOf(novas, st[1][2]), 'clique → assinatura'], [pctOf(novas, st[2][2]), 'visita → assinatura'], [pctOf(novas, st[3][2]), 'checkout → assinatura']]
-    .map(([v, l]) => `<div><b>${fef(v)}</b>${l}</div>`).join('');
-  return `<div class="evd2 mpz"><div class="evz">${fun}</div><div class="mpz-s"><div class="fz-h">Custo por etapa · ${fRc(m.investimento)} investidos</div><div class="mpz-g">${custo}</div>
-    <div class="fz-h" style="margin-top:14px">Conversão até a assinatura</div><div class="mpet">${conv}</div>
-    <p class="fz-leg">Taxa entre etapas = volume da etapa ÷ etapa anterior. A última etapa é a venda registrada na Kiwify, não a atribuição do pixel (o pixel do Meta atribuiu ${fN(m.compras_pixel)}).</p></div></div>`;
+  const porDia = new Map(); let d0 = null, d1 = null;
+  for (const o of g.camps) { for (const [d, x] of o.porDia) { const y = porDia.get(d) || {inv: 0, l: 0}; y.inv += x.inv; y.l += x.l; porDia.set(d, y); }
+    if (o.d0 && (!d0 || o.d0 < d0)) d0 = o.d0; if (o.d1 && (!d1 || o.d1 > d1)) d1 = o.d1; }
+  const diasGasto = [...porDia.values()].filter(x => x.inv > 0).length, share = tot.investimento ? g.investimento / tot.investimento * 100 : null;
+  const ks = [
+    kp('Investimento', fR(g.investimento), `${share != null ? fP(share) + ' do total · ' : ''}${diasGasto ? fR(g.investimento / diasGasto) + ' por dia com gasto' : 'sem gasto'}`, 'Valor gasto na Meta pelas campanhas deste grupo no período do topo'),
+    kp('Leads no Pipedrive', fN(g.leads), `${fN(g.contatados)} com contato`, 'Leads que ENTRARAM no Pipedrive no período com o prefixo deste grupo no título'),
+    kp('Custo por lead', fR(g.custo_lead), `${fN(g.leads)} leads`, 'Investimento do grupo ÷ leads do grupo'),
+    kp('Agendados', fN(g.agendados), `custo ${fR(g.custo_agendamento)}`, 'Reuniões agendadas no período, de leads deste grupo (lead de qualquer data)'),
+    kp('Reuniões realizadas', fN(g.reunioes), `custo ${fR(g.custo_reuniao)}`, 'Reuniões realizadas no período, de leads deste grupo'),
+    kp('Fechamentos', fN(g.ganhos), `custo ${fR(g.custo_ganho)}`, 'Ganhos no período, de leads deste grupo'),
+    kp('Cliques no anúncio', fN(g.cliques), `CTR ${fP(g.ctr)} · CPC ${fR(g.cpc)}`, 'Cliques no link dos anúncios (Meta).\nCTR = cliques ÷ impressões · CPC = investimento ÷ cliques'),
+    kp('Impressões', fN(g.impressoes), `CPM ${fR(g.cpm)}`, 'Vezes que os anúncios apareceram (Meta).\nCPM = custo por mil impressões')];
+  const tab = `<div class="mt"><h4 class="insmh" style="margin:0 0 8px">Campanhas do grupo</h4><div class="tw"><table class="t stk"><thead><tr><th>Campanha</th><th>Situação</th><th class="num">Investimento</th><th class="num">Leads</th><th class="num">Custo/lead</th><th class="num">Agendados</th><th class="num">Custo/agend.</th><th class="num">Reuniões</th><th class="num">Custo/reunião</th><th class="num">Ganhos</th><th class="num">Custo/ganho</th><th class="num">CTR</th><th class="num">CPC</th><th>Gasto entre</th></tr></thead><tbody>` +
+    g.camps.map(o => linha(o)).join('') + (g.camps.length > 1 ? linha(Object.assign({}, g, {rot: 'Total do grupo'}), 't') : '') + `</tbody></table></div></div>`;
+  const L = g.camps.flatMap(o => o.lista.map(l => [l, o])).sort((a, b) => String(b[0].e).localeCompare(String(a[0].e)));
+  const sit = l => l.s === 'won' ? statusPill('won') : l.s === 'lost' ? `${statusPill('lost')}<div class="mut">${ESC(l.lr || 'Sem motivo informado')}</div>` : stagePill(l.sg);
+  const leadsHtml = L.length ? `<details class="pfl" open><summary>Os ${fN(L.length)} ${L.length === 1 ? 'lead que entrou' : 'leads que entraram'} por este grupo no período</summary>
+    <div class="tw" style="max-height:460px;margin-top:8px"><table class="t stk"><thead><tr><th>Entrada</th><th>Lead</th><th>Campanha</th><th>Situação no Pipedrive</th><th>Consultor</th></tr></thead><tbody>` +
+    L.map(([l, o]) => `<tr data-lead="${l.id}"><td>${fDMT(l.e)}<span class="wd">${WD[weekday(l.e.slice(0, 10))]}</span></td><td style="max-width:240px">${leadCell(l)}</td><td class="wrap" style="max-width:240px">${ESC(pfNome(o))}</td><td class="wrap" style="max-width:220px">${sit(l)}</td><td class="wrap" style="max-width:160px">${ESC(l.c || '–')}</td></tr>`).join('') +
+    `</tbody></table></div></details>` : '';
+  const sub = `${fN(g.n)} ${g.n === 1 ? 'campanha' : 'campanhas'} com o mesmo prefixo no Pipedrive${d0 ? ` · gasto de ${d0 === d1 ? fDM(d0) : `${fDM(d0)} a ${fDM(d1)}`} · ${fN(diasGasto)} ${diasGasto === 1 ? 'dia' : 'dias'} com gasto` : ' · sem gasto no período'}`;
+  return `<div class="card pfc" style="border-left:4px solid ${PF_COR[g.id]}"><div class="ch"><div><h3>${ESC(PAGAS[g.id].nome)}</h3><p>${sub}</p></div></div>
+    <div class="kpis k4x">${ks.join('')}</div><div class="mt"><div class="lg" style="justify-content:flex-start;margin:0 0 4px"><span><i style="background:#b4d6c6"></i>Investimento por dia (todas as campanhas do grupo)</span><span><i style="background:#c98a1b"></i>Leads no Pipedrive</span></div>${pfCampChart({porDia}, cw)}</div>${tab}${leadsHtml}</div>`;
 }
 function mpFunnel(m, novas) {
   const st = [['Impressões', 'Exibições do anúncio', m.impressoes], ['Cliques no link', 'Clicaram no anúncio', m.cliques],
