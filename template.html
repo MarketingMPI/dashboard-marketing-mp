@@ -3348,10 +3348,10 @@ function viewInsMetas() {
    Entrada (leads, contato) = coorte do período; Movimento (agendamentos, reuniões, ganhos, perdas) = o que
    aconteceu no período, com lead de qualquer data (res.eventos, espelho em audit.eventos). */
 const INS_MODOS = [
-  ['semanal', 'Semanal', 'Semana fechada, de terça a segunda · reunião de terça', '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h8"/>'],
-  ['mensal', 'Mensal', 'Mês fechado, do dia 1º ao último dia', '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>'],
+  ['funil', 'Funil / Mapa do CRM', 'Etapa por etapa no Funil Alpha, no período e nos filtros do topo', '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/>'],
   ['metas', 'Metas', 'Evolução de cada meta B2C: semanal, mensal, trimestral, semestral e anual', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>'],
-  ['funil', 'Funil / Mapa do CRM', 'Etapa por etapa no Funil Alpha, no período e nos filtros do topo', '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/>']];
+  ['semanal', 'Semanal', 'Semana fechada, de terça a segunda · reunião de terça', '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h8"/>'],
+  ['mensal', 'Mensal', 'Mês fechado, do dia 1º ao último dia', '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>']];
 const insUsaPeriodoTopo = () => S.tab === 'insights' && S.insModo === 'funil';   // Funil usa a barra de período; as outras sub-abas têm seletor próprio
 const INS_BASE = {semanal: 4, mensal: 3}, INS_NOME = {semanal: ['semana', 'semanas', 'sem.'], mensal: ['mês', 'meses', 'mês']};
 function insPeriodos(modo) {
