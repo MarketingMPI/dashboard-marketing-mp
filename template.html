@@ -877,6 +877,8 @@ tr.pfgr td{background:#f4f7f5;font-weight:600}tr[data-pfsel]{cursor:pointer}tr[d
 .pfch b{font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pfch small{font-size:11.5px;color:var(--cinza);display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pfch .pfv{font-size:12.5px;color:var(--fg);font-weight:600}
 .pfch i.pfd{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.pfch{position:relative}.pfch .pftag{position:absolute;top:10px;right:10px;margin:0}.pfch.pfct b{padding-right:84px}
+.pftag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#4b5f78;background:#eaf0f7;border-radius:99px;padding:1px 8px;margin-right:6px}
 /* KPIs (section cards) */
 .kpi{border:1px solid var(--border);border-radius:14px;box-shadow:var(--sh-xs);background:linear-gradient(to top,rgba(0,80,60,.035),#fff 70%);padding:16px 18px 15px}
 .kpi.clk:hover{border-color:#cdd5d2;box-shadow:var(--sh-md)}
@@ -1458,12 +1460,13 @@ function computePerfCamps(leads, f, agora) {
     if (!o) { o = {key: k, ci, grupo: g, c: ci >= 0 ? M.camps[ci] : null, investimento_centavos: 0, impressoes: 0, cliques: 0, d0: null, d1: null, diasGasto: 0,
       porDia: new Map(), leads: 0, contatados: 0, agendados: 0, reunioes: 0, ganhos: 0, lista: []}; C.set(k, o); }
     return o; };
-  const pd = (o, d) => { let x = o.porDia.get(d); if (!x) { x = {inv: 0, l: 0}; o.porDia.set(d, x); } return x; };
+  const pd = (o, d) => { let x = o.porDia.get(d); if (!x) { x = {inv: 0, l: 0, cl: 0}; o.porDia.set(d, x); } return x; };
   for (const r of M.dias || []) {
     if ((de && r[0] < de) || (ate && r[0] > ate)) continue;
     const c = M.camps[r[1]]; if (!c || !sel.includes(c.grupo)) continue;
-    const o = get(r[1], c.grupo); o.investimento_centavos += r[2]; o.impressoes += r[3]; o.cliques += r[4];
+    const o = get(r[1], pfGrupoDe(c)); o.investimento_centavos += r[2]; o.impressoes += r[3]; o.cliques += r[4];
     if (r[2] > 0) { o.diasGasto++; if (!o.d0 || r[0] < o.d0) o.d0 = r[0]; if (!o.d1 || r[0] > o.d1) o.d1 = r[0]; pd(o, r[0]).inv += r[2] / 100; }
+    if (r[4] > 0) pd(o, r[0]).cl += r[4];
   }
   const pG = makePred(Object.assign({}, f, {campanha: null, so_trd: false}), 'periodo');
   for (const l of leads || []) {
@@ -1484,7 +1487,7 @@ function computePerfCamps(leads, f, agora) {
       custo_reuniao: by(o.reunioes), custo_ganho: by(o.ganhos), ctr: o.impressoes ? o.cliques / o.impressoes * 100 : null,
       cpc: o.cliques ? inv / o.cliques : null, cpm: o.impressoes ? inv / o.impressoes * 1000 : null, taxa_reuniao: o.leads ? o.reunioes / o.leads * 100 : null}); };
   const camps = [...C.values()].map(fin).sort((a, b) => (a.ci < 0) - (b.ci < 0) || b.investimento_centavos - a.investimento_centavos || b.leads - a.leads);
-  const grupos = sel.map(g => { const cs = camps.filter(o => o.grupo === g), s = {key: 'g-' + g, id: g, n: cs.filter(o => o.ci >= 0).length, investimento_centavos: 0, impressoes: 0, cliques: 0, leads: 0, contatados: 0, agendados: 0, reunioes: 0, ganhos: 0};
+  const grupos = sel.flatMap(g => g === 'outros' ? ['cont', 'seg', 'outros'] : [g]).map(g => { const cs = camps.filter(o => o.grupo === g), s = {key: 'g-' + g, id: g, conteudo: pfConteudo(g), n: cs.filter(o => o.ci >= 0).length, investimento_centavos: 0, impressoes: 0, cliques: 0, leads: 0, contatados: 0, agendados: 0, reunioes: 0, ganhos: 0};
     for (const o of cs) for (const k of ['investimento_centavos', 'impressoes', 'cliques', 'leads', 'contatados', 'agendados', 'reunioes', 'ganhos']) s[k] += o[k];
     return Object.assign(fin(s), {camps: cs}); }).filter(g => g.camps.length);
   return {selecionados: sel, camps, grupos, filtro_lateral: lateral};
@@ -4304,15 +4307,24 @@ const PF_MODOS = [
   ['campanhas', 'Campanhas', 'Cada campanha da Meta: investimento, entrega, custos e os leads que vieram dela', '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/>']];
 const PF_ST = {ACTIVE: ['Ativa', '#00a611', '#e9f7ec'], PAUSED: ['Pausada', '#69727d', '#f4f5f5'], CAMPAIGN_PAUSED: ['Pausada', '#69727d', '#f4f5f5'], ADSET_PAUSED: ['Pausada', '#69727d', '#f4f5f5'],
   ARCHIVED: ['Arquivada', '#69727d', '#f4f5f5'], DELETED: ['Excluída', '#69727d', '#f4f5f5'], WITH_ISSUES: ['Com problemas', '#b23b2e', '#fdf1ee'], IN_PROCESS: ['Em processamento', '#a8701c', '#fbf4e6']};
-const PF_COR = {trd: '#00503c', diag: '#3d9a6f', isca: '#c98a1b', outros: '#8a958f'};
+const PF_COR = {trd: '#00503c', diag: '#3d9a6f', isca: '#c98a1b', outros: '#8a958f', cont: '#5b7fa6', seg: '#8a6fb0'};
+/* Campanhas de CONTEÚDO (10/12/2026, pedido do usuário): o grupo 'outros' (B2C sem TRD/DIAG/ISCA no nome) é dividido pelo
+   nome em Conteúdos IG e Seguidores IG, as duas marcadas como conteúdo (não captam lead: objetivo Tráfego/Engajamento na
+   Meta). Só a aba Campanhas divide; somadas = 'Outras B2C' da Visão geral e do audit.py. */
+const PF_SUB = {cont: {nome: 'Conteúdos IG', rx: /conte[uú]do/i, res: 'Cliques no link', resTip: 'Cliques no link do anúncio (Meta). A campanha otimiza para visitas à página.'},
+  seg: {nome: 'Seguidores IG', rx: /seguidor/i, res: 'Cliques para o perfil', resTip: 'Cliques que levaram ao perfil do Instagram (Meta). A campanha otimiza para visitas ao perfil.'}};
+const pfGrupoDe = c => c.grupo !== 'outros' ? c.grupo : Object.keys(PF_SUB).find(k => PF_SUB[k].rx.test(c.nome || '')) || 'outros';
+const pfConteudo = id => id === 'cont' || id === 'seg' || id === 'outros';
+const pfGN = id => (PF_SUB[id] || PAGAS[id] || {nome: id}).nome;
 const pfNome = o => o.ci >= 0 ? o.c.nome : 'Sem campanha identificada';
 const pfId = o => o.ci >= 0 ? String(o.c.id) : 'sem-' + o.grupo;   // id estável (Meta) para o miniblock escolhido
 const pfSt = o => { if (o.ci < 0) return ''; const s = PF_ST[o.c.status] || [o.c.status ? o.c.status.toLowerCase() : 'situação desconhecida', '#69727d', '#f4f5f5'];
   return `<span class="pfst" style="color:${s[1]};background:${s[2]}">${ESC(s[0])}</span>`; };
 /* Gráfico da campanha: investimento por dia (barras) × leads que entraram por ela (linha), do 1º ao último dia com gasto ou lead. */
-function pfCampChart(o, width) {
+function pfCampChart(o, width, opt) {   // opt.k = 'cl' (cliques) nas campanhas de conteúdo
+  opt = opt || {}; const K = opt.k || 'l', ROT = opt.rot || 'Leads no Pipedrive', CU = opt.custo || 'Custo por lead';
   const ks = [...o.porDia.keys()].sort(); if (!ks.length) return emptyBox('Sem gasto nem leads no período');
-  const bins = []; for (let d = ks[0]; d <= ks[ks.length - 1]; d = addDays(d, 1)) { const x = o.porDia.get(d) || {inv: 0, l: 0}; bins.push({d, inv: x.inv, l: x.l}); }
+  const bins = []; for (let d = ks[0]; d <= ks[ks.length - 1]; d = addDays(d, 1)) { const x = o.porDia.get(d) || {}; bins.push({d, inv: x.inv || 0, l: x[K] || 0}); }
   const W = Math.max(260, width), H = 190, pl = 50, pr = 28, pt = 14, pb = 26, pw = W - pl - pr, ph = H - pt - pb;
   const mx = niceMax(Math.max(1, ...bins.map(b => b.inv))), ml = niceMax(Math.max(1, ...bins.map(b => b.l)));
   const bw = pw / bins.length, w = Math.max(1.5, Math.min(bw * 0.62, 30)), y = v => pt + ph - ph * v / mx, yl = v => pt + ph - ph * v / ml;
@@ -4327,8 +4339,8 @@ function pfCampChart(o, width) {
   if (pts.length > 1) g += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#c98a1b" stroke-width="2" stroke-linejoin="round"/>`;
   bins.forEach((b, i) => { const [cx, cy] = pts[i];
     if (b.l) g += `<circle cx="${cx}" cy="${cy}" r="3" fill="#fff" stroke="#c98a1b" stroke-width="2"/>`;
-    g += `<rect class="hit" x="${pl + i * bw}" y="${pt}" width="${bw}" height="${ph}" data-tip="${ESC(`${WD[weekday(b.d)]}, ${fDay(b.d)}\nInvestimento: ${fR(b.inv)}\nLeads no Pipedrive: ${fN(b.l)}${b.l && b.inv ? `\nCusto por lead: ${fR(b.inv / b.l)}` : ''}`)}"/>`; });
-  return `<div class="svgc"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Investimento e leads por dia">${g}</svg></div>`;
+    g += `<rect class="hit" x="${pl + i * bw}" y="${pt}" width="${bw}" height="${ph}" data-tip="${ESC(`${WD[weekday(b.d)]}, ${fDay(b.d)}\nInvestimento: ${fR(b.inv)}\n${ROT}: ${fN(b.l)}${b.l && b.inv ? `\n${CU}: ${fR(b.inv / b.l)}` : ''}`)}"/>`; });
+  return `<div class="svgc"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Investimento e ${ROT.toLowerCase()} por dia">${g}</svg></div>`;
 }
 function viewPerfCamps(pf, M) {
   const X = computePerfCamps(LEADS, filtros(), AGORA), lat = X.filtro_lateral;
@@ -4340,7 +4352,7 @@ function viewPerfCamps(pf, M) {
   const td = (v, x) => `<td class="num${x ? ' ' + x : ''}">${v}</td>`;
   const quando = o => o.d0 ? (o.d0 === o.d1 ? fDM(o.d0) : `${fDM(o.d0)} a ${fDM(o.d1)}`) : 'sem gasto no período';
   const linha = (o, tipo) => `<tr${tipo === 'g' ? ' class="pfgr"' : tipo === 't' ? ' class="tot"' : ''}>
-    <td class="wrap" style="max-width:330px">${tipo === 'g' ? `<span class="igdot" style="background:${PF_COR[o.id]}"></span>${ESC(PAGAS[o.id].nome)} <span class="muted" style="font-weight:400">· ${fN(o.n)} ${o.n === 1 ? 'campanha' : 'campanhas'}</span>` : tipo === 't' ? ESC(o.rot || 'Total das campanhas') : `<b>${ESC(pfNome(o))}</b>`}</td>
+    <td class="wrap" style="max-width:330px">${tipo === 'g' ? `<span class="igdot" style="background:${PF_COR[o.id]}"></span>${ESC(pfGN(o.id))} <span class="muted" style="font-weight:400">· ${fN(o.n)} ${o.n === 1 ? 'campanha' : 'campanhas'}</span>` : tipo === 't' ? ESC(o.rot || 'Total das campanhas') : `<b>${ESC(pfNome(o))}</b>`}</td>
     <td>${tipo ? '' : pfSt(o)}</td>${td(fR(o.investimento), 'b')}${td(fN(o.leads))}${td(fR(o.custo_lead))}${td(fN(o.agendados))}${td(fR(o.custo_agendamento))}${td(fN(o.reunioes))}${td(fR(o.custo_reuniao))}${td(fN(o.ganhos))}${td(fR(o.custo_ganho))}${td(fP(o.ctr))}${td(fR(o.cpc))}<td>${tipo ? '' : quando(o)}</td></tr>`;
   const tot = {investimento_centavos: 0, impressoes: 0, cliques: 0, leads: 0, agendados: 0, reunioes: 0, ganhos: 0};
   for (const g of X.grupos) for (const k in tot) tot[k] += g[k];
@@ -4349,17 +4361,39 @@ function viewPerfCamps(pf, M) {
     ctr: tot.impressoes ? tot.cliques / tot.impressoes * 100 : null, cpc: tot.cliques ? inv / tot.cliques : null});
   // Miniblocos por GRUPO (09/12/2026, pedido do usuário): sem 'Todas'; as campanhas de mesmo prefixo (TRD, DIAG, ISCA) ficam
   // juntas num bloco só. Escolher um bloco = todos os dados do grupo + as campanhas dele numa tabela + os leads.
-  const chip = (id, cor, nome, linha2, valores, on) => `<button type="button" class="pfch${on ? ' on' : ''}" data-pfsel="${ESC(id)}" aria-pressed="${on}" style="--c:${cor}" title="${ESC(nome)}"><b>${ESC(nome)}</b><small>${linha2}</small><span class="pfv">${valores}</span></button>`;
+  const chip = (id, cor, nome, linha2, valores, on, tag) => `<button type="button" class="pfch${on ? ' on' : ''}${tag ? ' pfct' : ''}" data-pfsel="${ESC(id)}" aria-pressed="${on}" style="--c:${cor}" title="${ESC(nome)}">${tag ? '<span class="pftag">Conteúdo</span>' : ''}<b>${ESC(nome)}</b><small>${linha2}</small><span class="pfv">${valores}</span></button>`;
   const nAt = g => g.camps.filter(o => o.ci >= 0 && o.c.status === 'ACTIVE').length;
   const gsel = X.grupos.find(g => g.id === S.pfCamp) || X.grupos[0];
-  h += `<div class="pfchips" role="radiogroup" aria-label="Grupo de campanhas">` + X.grupos.map(g => chip(g.id, PF_COR[g.id], PAGAS[g.id].nome,
-    `${fN(g.n)} ${g.n === 1 ? 'campanha' : 'campanhas'}${nAt(g) ? ` · <i class="pfd" style="background:#00a611"></i>${fN(nAt(g))} ${nAt(g) === 1 ? 'ativa' : 'ativas'}` : ' · nenhuma ativa'}`,
-    `${fR0(g.investimento)} · ${fN(g.leads)} ${g.leads === 1 ? 'lead' : 'leads'}`, g === gsel)).join('') + '</div>';
-  if (S.pfCamp && PAGAS[S.pfCamp] && S.pfCamp !== gsel.id) h += `<div class="note">${ESC(PAGAS[S.pfCamp].nome)} não teve gasto nem leads neste período: mostrando ${ESC(PAGAS[gsel.id].nome)}.</div>`;
+  const res = g => g.conteudo ? `${fN(g.cliques)} ${g.cliques === 1 ? 'clique' : 'cliques'}` : `${fN(g.leads)} ${g.leads === 1 ? 'lead' : 'leads'}`;
+  h += `<div class="pfchips" role="radiogroup" aria-label="Grupo de campanhas">` + X.grupos.map(g => chip(g.id, PF_COR[g.id], pfGN(g.id),
+    `${fN(g.n)} ${g.n === 1 ? 'campanha' : 'campanhas'}${nAt(g) ? ` · <i class="pfd" style="background:#00a611"></i>${g.n === 1 && nAt(g) === 1 ? 'ativa' : `${fN(nAt(g))} ${nAt(g) === 1 ? 'ativa' : 'ativas'}`}` : ' · nenhuma ativa'}`,
+    `${fR0(g.investimento)} · ${res(g)}`, g === gsel, g.conteudo)).join('') + '</div>';
+  if (S.pfCamp && (PAGAS[S.pfCamp] || PF_SUB[S.pfCamp]) && S.pfCamp !== gsel.id) h += `<div class="note">${ESC(pfGN(S.pfCamp))} não teve gasto neste período: mostrando ${ESC(pfGN(gsel.id))}.</div>`;
   const vw = document.getElementById('view').clientWidth || 900;
-  h += pfGrupoCard(gsel, tot, vw - 80, quando, linha);
-  h += `<div class="note mt">Como cada lead é ligado a uma campanha: o título no Pipedrive diz o grupo (TRD, DIAG ou ISCA); a campanha é a do grupo que estava gastando no dia em que o lead entrou (se duas gastaram no mesmo dia, a de maior gasto). Agendados, reuniões e fechamentos contam no período em que aconteceram e vão para a campanha de entrada do lead. A soma das campanhas de cada grupo é igual ao grupo na Visão geral; leads de outras origens (indicação, RCON, eventos) não entram aqui. Os leads contados pela Meta são ignorados.</div>`;
+  h += gsel.conteudo ? pfConteudoCard(gsel, tot, vw - 80, quando, td) : pfGrupoCard(gsel, tot, vw - 80, quando, linha);
+  if (!gsel.conteudo) h += `<div class="note mt">Como cada lead é ligado a uma campanha: o título no Pipedrive diz o grupo (TRD, DIAG ou ISCA); a campanha é a do grupo que estava gastando no dia em que o lead entrou (se duas gastaram no mesmo dia, a de maior gasto). Agendados, reuniões e fechamentos contam no período em que aconteceram e vão para a campanha de entrada do lead. A soma das campanhas de cada grupo é igual ao grupo na Visão geral; leads de outras origens (indicação, RCON, eventos) não entram aqui. Os leads contados pela Meta são ignorados.</div>`;
   return h;
+}
+/* Campanha de CONTEÚDO escolhida (10/12/2026): não capta lead, então sem funil do Pipedrive; mostra entrega e custo da
+   mídia (investimento, impressões, cliques, CTR, CPC, CPM), gasto × cliques por dia e a tabela das campanhas do grupo. */
+function pfConteudoCard(g, tot, cw, quando, td) {
+  const kp = (label, v, sub, tip) => kpiCard({label, v, sub, tip}), S0 = PF_SUB[g.id] || {res: 'Cliques no link', resTip: 'Cliques no link do anúncio (Meta)'};
+  const porDia = new Map(); let d0 = null, d1 = null;
+  for (const o of g.camps) { for (const [d, x] of o.porDia) { const y = porDia.get(d) || {inv: 0, cl: 0}; y.inv += x.inv; y.cl += x.cl || 0; porDia.set(d, y); }
+    if (o.d0 && (!d0 || o.d0 < d0)) d0 = o.d0; if (o.d1 && (!d1 || o.d1 > d1)) d1 = o.d1; }
+  const diasGasto = [...porDia.values()].filter(x => x.inv > 0).length, share = tot.investimento ? g.investimento / tot.investimento * 100 : null;
+  const ks = [
+    kp('Investimento', fR(g.investimento), `${share != null ? fP(share) + ' do total · ' : ''}${diasGasto ? fR(g.investimento / diasGasto) + ' por dia com gasto' : 'sem gasto'}`, 'Valor gasto na Meta por esta(s) campanha(s) no período do topo'),
+    kp('Impressões', fN(g.impressoes), `CPM ${fR(g.cpm)}`, 'Vezes que os anúncios apareceram (Meta).\nCPM = custo por mil impressões'),
+    kp(S0.res, fN(g.cliques), `CTR ${fP(g.ctr)}`, S0.resTip + '\nCTR = cliques ÷ impressões'),
+    kp('Custo por clique', fR(g.cpc), `${fN(g.cliques)} ${g.cliques === 1 ? 'clique' : 'cliques'}`, 'Investimento ÷ cliques (CPC)')];
+  const tab = `<div class="mt"><h4 class="insmh" style="margin:0 0 8px">${g.camps.length > 1 ? 'Campanhas do grupo' : 'Campanha'}</h4><div class="tw"><table class="t stk"><thead><tr><th>Campanha</th><th>Situação</th><th class="num">Investimento</th><th class="num">Impressões</th><th class="num">Cliques</th><th class="num">CTR</th><th class="num">CPC</th><th class="num">CPM</th><th>Gasto entre</th></tr></thead><tbody>` +
+    g.camps.map(o => `<tr><td class="wrap" style="max-width:360px"><b>${ESC(pfNome(o))}</b></td><td>${pfSt(o)}</td>${td(fR(o.investimento), 'b')}${td(fN(o.impressoes))}${td(fN(o.cliques))}${td(fP(o.ctr))}${td(fR(o.cpc))}${td(fR(o.cpm))}<td>${quando(o)}</td></tr>`).join('') +
+    (g.camps.length > 1 ? `<tr class="tot"><td>Total do grupo</td><td></td>${td(fR(g.investimento), 'b')}${td(fN(g.impressoes))}${td(fN(g.cliques))}${td(fP(g.ctr))}${td(fR(g.cpc))}${td(fR(g.cpm))}<td></td></tr>` : '') + `</tbody></table></div></div>`;
+  const sub = `<span class="pftag">Conteúdo</span>${fN(g.n)} ${g.n === 1 ? 'campanha' : 'campanhas'} · não capta lead${d0 ? ` · gasto de ${d0 === d1 ? fDM(d0) : `${fDM(d0)} a ${fDM(d1)}`} · ${fN(diasGasto)} ${diasGasto === 1 ? 'dia' : 'dias'} com gasto` : ' · sem gasto no período'}`;
+  return `<div class="card pfc" style="border-left:4px solid ${PF_COR[g.id]}"><div class="ch"><div><h3>${ESC(pfGN(g.id))}</h3><p>${sub}</p></div></div>
+    <div class="kpis k4x">${ks.join('')}</div><div class="mt"><div class="lg" style="justify-content:flex-start;margin:0 0 4px"><span><i style="background:#b4d6c6"></i>Investimento por dia</span><span><i style="background:#c98a1b"></i>${ESC(S0.res)}</span></div>${pfCampChart({porDia}, cw, {k: 'cl', rot: S0.res, custo: 'Custo por clique'})}</div>${tab}
+    <div class="note mt">Campanha de conteúdo do Instagram: o objetivo na Meta é ${g.id === 'seg' ? 'Engajamento (visitas ao perfil, para ganhar seguidores)' : g.id === 'cont' ? 'Tráfego (visitas ao conteúdo)' : 'alcance/engajamento'}, não captação. Por isso não tem leads, agendamentos nem custo por lead. Os números são os da própria Meta.</div></div>`;
 }
 /* Todos os dados de UM GRUPO de campanhas (miniblock escolhido): 8 indicadores do grupo, gasto × leads por dia (todas as
    campanhas do grupo somadas), tabela com cada campanha do grupo e os leads que vieram delas. */
@@ -4390,7 +4424,7 @@ function pfGrupoCard(g, tot, cw, quando, linha) {
     L.map(([l, o]) => `<tr data-lead="${l.id}"><td>${fDMT(l.e)}<span class="wd">${WD[weekday(l.e.slice(0, 10))]}</span></td><td style="max-width:240px">${leadCell(l)}</td><td class="wrap" style="max-width:240px">${ESC(pfNome(o))}</td><td class="wrap" style="max-width:220px">${sit(l)}</td><td class="wrap" style="max-width:160px">${ESC(l.c || '–')}</td></tr>`).join('') +
     `</tbody></table></div></details>` : '';
   const sub = `${fN(g.n)} ${g.n === 1 ? 'campanha' : 'campanhas'} com o mesmo prefixo no Pipedrive${d0 ? ` · gasto de ${d0 === d1 ? fDM(d0) : `${fDM(d0)} a ${fDM(d1)}`} · ${fN(diasGasto)} ${diasGasto === 1 ? 'dia' : 'dias'} com gasto` : ' · sem gasto no período'}`;
-  return `<div class="card pfc" style="border-left:4px solid ${PF_COR[g.id]}"><div class="ch"><div><h3>${ESC(PAGAS[g.id].nome)}</h3><p>${sub}</p></div></div>
+  return `<div class="card pfc" style="border-left:4px solid ${PF_COR[g.id]}"><div class="ch"><div><h3>${ESC(pfGN(g.id))}</h3><p>${sub}</p></div></div>
     <div class="kpis">${ks.join('')}</div><div class="kpis k4x" style="margin-top:14px">${ks2.join('')}</div><div class="mt"><div class="lg" style="justify-content:flex-start;margin:0 0 4px"><span><i style="background:#b4d6c6"></i>Investimento por dia (todas as campanhas do grupo)</span><span><i style="background:#c98a1b"></i>Leads no Pipedrive</span></div>${pfCampChart({porDia}, cw)}</div>${tab}${leadsHtml}</div>`;
 }
 
