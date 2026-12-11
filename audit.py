@@ -605,7 +605,9 @@ def mppro(MP, f, agora_day):
 
 # ----------------------------------------------------------------------------- Instagram
 IG = None   # D["ig"]
-IGD = dict(reach=14, views=13, inter=15, likes=16, comments=17, shares=18, saves=19, story=20, ads_views=21, link=10, web=11, novos=12, saiu=28)
+# 11/12/2026: TOTAL do perfil (orgânico + anúncios), colunas 1-8; espelho do IGD do template
+IGD = dict(reach=1, views=2, inter=4, likes=5, comments=6, shares=7, saves=8, story=20, ads_views=21, link=10, web=11, novos=12, saiu=28)
+IG_ORG = dict(reach=14, views=13, inter=15, likes=16, comments=17, shares=18, saves=19)
 IG_ADS = dict(reach=22, views=21, inter=23, likes=24, comments=25, shares=26, saves=27)
 IG_TOT = dict(reach=1, views=2, inter=4, likes=5, comments=6, shares=7, saves=8)
 
@@ -705,7 +707,7 @@ def instagram(IGP, f, agora_day):
                      "pago": pago13(x), "views_pagas": pago_views(x) if pago13(x) else None, "views_org": org_views(x)} for x in top],
             "impulsionados": imp,
             "serie": [[r[0], r[IGD["views"]] or 0, r[IGD["reach"]] or 0, r[IGD["inter"]] or 0] for r in ds],
-            "anuncios": ig_bloco(ds, IG_ADS), "total": ig_bloco(ds, IG_TOT)})
+            "organico": ig_bloco(ds, IG_ORG), "anuncios": ig_bloco(ds, IG_ADS), "total": ig_bloco(ds, IG_TOT)})
     return {"contas": contas, "base_em": T}
 
 
