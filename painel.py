@@ -962,6 +962,48 @@ def sync_ig_seg(old):
                              "criada": (c.get("created_time") or "")[:10], "dias": []})
         por[cid]["status"] = c.get("effective_status")
     for c in por.values(): c["dias"].sort()
+    # 15/12/2026 (pedido do usuário "teve campanha de seguidor usando os conteúdos"): desempenho por CRIATIVO.
+    # Os criativos são publicações de ANÚNCIO (media_product_type AD, "dark post"): reaproveitam o vídeo de um reel
+    # do feed, mas a Meta trata como post separado — por isso não entram nos números do post orgânico nem nas médias
+    # por post, só nos totais diários do perfil (balde AD).
+    img_old = {a["id"]: a.get("img") for c in (old.get("camps") or []) for a in (c.get("ads") or []) if a.get("img")}
+    try:
+        crs = {a["id"]: (a.get("creative") or {}) for a in meta_get(f"{META_ACCOUNT}/ads", tok, limit=300,
+               fields="id,creative{instagram_permalink_url,effective_instagram_media_id,thumbnail_url}")}
+        ar = meta_get(f"{META_ACCOUNT}/insights", tok, level="ad", time_increment=1, limit=500,
+                      time_range=json.dumps({"since": IG_SEG_DESDE, "until": ate}),
+                      filtering=json.dumps([{"field": "campaign.name", "operator": "CONTAIN", "value": "Seguidores"}]),
+                      fields="ad_id,ad_name,campaign_id,spend,impressions,reach,results,actions,video_play_actions")
+    except Exception:
+        ar, crs = [], {}
+    ads = {}
+    for r in ar:
+        c = por.get(r.get("campaign_id"))
+        if not c: continue
+        act = {a["action_type"]: int(float(a["value"])) for a in r.get("actions") or []}
+        vis = 0
+        for x in r.get("results") or []:
+            if x.get("indicator") == "profile_visit_view":
+                vis += sum(int(float(v.get("value") or 0)) for v in x.get("values") or [])
+        k = (r.get("campaign_id"), r.get("ad_id"))
+        a = ads.get(k)
+        if a is None:
+            cr = crs.get(r.get("ad_id")) or {}
+            img = img_old.get(r.get("ad_id"))
+            if img is None and cr.get("thumbnail_url"):
+                img = ig_foto(cr["thumbnail_url"], lado=160)
+            a = ads[k] = {"id": r.get("ad_id"), "nome": r.get("ad_name"), "perma": cr.get("instagram_permalink_url"),
+                          "media_id": cr.get("effective_instagram_media_id"), "img": img, "dias": []}
+            c.setdefault("ads", []).append(a)
+        # [dia, investimento ¢, impressões, alcance, visitas ao perfil, plays, curtidas, comentários, compart., salvos]
+        a["dias"].append([r["date_start"], int(round(float(r.get("spend") or 0) * 100)), int(r.get("impressions") or 0),
+                          int(r.get("reach") or 0), vis, sum(int(float(x["value"])) for x in r.get("video_play_actions") or []),
+                          act.get("onsite_conversion.post_net_like", act.get("post_reaction", 0)),
+                          act.get("onsite_conversion.post_net_comment", act.get("comment", 0)),
+                          act.get("post", 0), act.get("onsite_conversion.post_net_save", 0)])
+    for c in por.values():
+        for a in c.setdefault("ads", []): a["dias"].sort()
+        c["ads"].sort(key=lambda a: -sum(x[1] for x in a["dias"]))
     return {"camps": sorted((c for c in por.values() if c["user"]), key=lambda c: c["criada"]), "erro": None,
             "atualizado_em": datetime.now(BRT).strftime("%Y-%m-%dT%H:%M:%S-03:00")}
 
