@@ -676,6 +676,12 @@ def instagram(IGP, f, agora_day):
         pago13 = lambda x: x[13] if len(x) > 13 else None
         pago_views = lambda x: ((pago13(x)[3] if x[1] in ("REELS", "VIDEO") else pago13(x)[2]) if pago13(x) else 0)
         org_views = lambda x: max(0, (x[5] or 0) - pago_views(x))
+        # 15/12/2026: espelho de computeIG — médias por post sem o impulsionamento (modo Orgânico do front)
+        pago_inter = lambda x: (sum(pago13(x)[4:8]) if pago13(x) else 0)
+        n_imp = sum(1 for x in ps if pago13(x))
+        pv_o = sum(org_views(x) for x in ps)
+        pr_o = sum(max(0, (x[4] or 0) - (pago13(x)[1] if pago13(x) else 0)) for x in ps)
+        pi_o = sum(max(0, (x[10] or 0) - pago_inter(x)) for x in ps)
         top = sorted(ps, key=lambda x: (-org_views(x), -(x[10] or 0), [-ord(ch) for ch in x[0]]))[:5]
         imp = sorted(({"data": x[0], "formato": x[1], "link": x[2], "legenda": x[3], "img": (x[12] if len(x) > 12 else None) or None,
                        "inv": pago13(x)[0], "alcance_pago": pago13(x)[1], "anuncios": pago13(x)[8],
@@ -696,6 +702,9 @@ def instagram(IGP, f, agora_day):
             "crescimento": seg_fim - seg_ini if seg_ini is not None and seg_fim is not None else None,
             "posts": len(ps) + n_col, "posts_proprios": len(ps), "posts_colab": n_col, "views_por_post": pv / len(ps) if ps else None, "interacoes_por_post": pi / len(ps) if ps else None,
             "engajamento_posts": pi / pr * 100 if pr else None, "colab_agg": colab_agg, "posts_views": pv, "posts_alcance": pr, "posts_inter": pi,
+            "posts_impulsionados": n_imp, "posts_org": {"posts_views": pv_o, "posts_alcance": pr_o, "posts_inter": pi_o,
+                "views_por_post": pv_o / len(ps) if ps else None, "interacoes_por_post": pi_o / len(ps) if ps else None,
+                "engajamento_posts": pi_o / pr_o * 100 if pr_o else None},
             "stories": len(sts) if st_desde else None, "stories_publicados": st_pub, "stories_desde": st_desde,
             "stories_completo": bool(st_desde) and de >= st_desde,
             "stories_pub_completo": bs_cobre or (bool(st_desde) and de >= st_desde), "stories_pub_fonte": "bs" if bs_cobre else "painel", "bs": bs,

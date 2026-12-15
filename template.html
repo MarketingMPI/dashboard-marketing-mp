@@ -1777,6 +1777,12 @@ function computeIG(IG, f, agoraDay) {
       o.posts++; o.views += x[5] || 0; o.alcance += x[4] || 0; o.interacoes += x[10] || 0; o.salvos += x[9] || 0; o.compart += x[8] || 0;
     }
     const pv = ps.reduce((a, x) => a + (x[5] || 0), 0), pr = ps.reduce((a, x) => a + (x[4] || 0), 0), pi = ps.reduce((a, x) => a + (x[10] || 0), 0);
+    // 15/12/2026 (dúvida do usuário "por que não muda ao alternar Tudo|Orgânico?"): médias por post só mudam se o POST teve verba.
+    // A Meta entrega os insights do post num número só; para post impulsionado dá a parte paga (x[13]) e aqui ela é descontada.
+    const pagoInter = x => x[13] ? ((x[13][4] || 0) + (x[13][5] || 0) + (x[13][6] || 0) + (x[13][7] || 0)) : 0;
+    const nImp = ps.filter(x => x[13]).length;
+    const pvO = ps.reduce((a, x) => a + orgViews(x), 0), prO = ps.reduce((a, x) => a + Math.max(0, (x[4] || 0) - (x[13] ? x[13][1] || 0 : 0)), 0),
+      piO = ps.reduce((a, x) => a + Math.max(0, (x[10] || 0) - pagoInter(x)), 0);
     const top = ps.slice().sort((a, b) => orgViews(b) - orgViews(a) || (b[10] || 0) - (a[10] || 0) || (a[0] < b[0] ? 1 : -1)).slice(0, 5)
       .map(x => ({data: x[0], formato: x[1], link: x[2], legenda: x[3], alcance: x[4], views: x[5], curtidas: x[6], comentarios: x[7], compart: x[8], salvos: x[9], interacoes: x[10],
         engajamento: x[4] ? (x[10] || 0) / x[4] * 100 : null, img: x[12] || null, pago: x[13] || null, views_pagas: x[13] ? pagoViews(x) : null, views_org: orgViews(x)}));
@@ -1794,6 +1800,9 @@ function computeIG(IG, f, agoraDay) {
       seguidores_inicio: segIni, seguidores_fim: segFim, crescimento: segIni != null && segFim != null ? segFim - segIni : null,
       posts: ps.length + nCol, posts_proprios: ps.length, posts_colab: nCol, views_por_post: ps.length ? pv / ps.length : null, interacoes_por_post: ps.length ? pi / ps.length : null,
       engajamento_posts: pr ? pi / pr * 100 : null, colab_agg: colabAgg, posts_views: pv, posts_alcance: pr, posts_inter: pi,
+      posts_impulsionados: nImp, posts_org: {posts_views: pvO, posts_alcance: prO, posts_inter: piO,
+        views_por_post: ps.length ? pvO / ps.length : null, interacoes_por_post: ps.length ? piO / ps.length : null,
+        engajamento_posts: prO ? piO / prO * 100 : null},
       stories: stDesde ? sts.length : null, stories_publicados: stPub, stories_desde: stDesde, stories_completo: !!stDesde && de >= stDesde,
       stories_pub_completo: bsCobre || (!!stDesde && de >= stDesde), stories_pub_fonte: bsCobre ? 'bs' : 'painel', bs,
       views_por_story: stViews.length ? stViews.reduce((a, b) => a + b, 0) / stViews.length : null, formatos: Object.values(por).sort((a, b) => b.posts - a.posts || (a.formato < b.formato ? -1 : 1)), top, impulsionados: imp,
@@ -4929,9 +4938,10 @@ function igMetaPer(user, k, v, fmt, pref = '') {   // meta do período do filtro
 }
 const IGE_FU = new Set(['novos_seguidores', 'deixaram_de_seguir', 'saldo_seguidores']);   // a Meta só informa a partir de 30/10/2025
 /* Instagram · acionador Tudo | Orgânico (12/2026, pedido do usuário). computeIG/audit entregam sempre o TOTAL (+ c.organico e
-   c.anuncios); o modo Orgânico só troca views, alcance, interações, curtidas, comentários, compart., salvos e a série diária
-   pelos do balde orgânico da Meta. Seguidores e cliques na bio são do perfil e não mudam. */
-const igAplica = c => S.igModo === 'org' && c && c.organico ? {...c, ...c.organico} : c;
+   c.anuncios); o modo Orgânico troca views, alcance, interações, curtidas, comentários, compart., salvos e a série diária
+   pelos do balde orgânico da Meta, e as médias por post por c.posts_org (desconta o impulsionamento de cada post).
+   Seguidores e cliques na bio são do perfil e não mudam. */
+const igAplica = c => S.igModo === 'org' && c && c.organico ? {...c, ...c.organico, ...(c.posts_org || {})} : c;
 
 /* Anúncios de seguidores (12/2026): campanhas da Meta com "Seguidores" no nome (D.ig.seg_ads, ver sync_ig_seg). A Meta não diz
    quantos seguidores cada anúncio trouxe: o painel mostra investimento, visitas ao perfil (resultado da campanha) e cruza com
@@ -5209,7 +5219,7 @@ function viewInstagram() {
   // Comparativo em categorias (04/12/2026, pedido do usuário): Produção → Atração → Retenção → Engajamento
   const segR = c => igSegCalc(c.user || '*', S.de, S.ate);
   const catRow = (nome, desc) => `<tr class="igcat"><td colspan="${ig.contas.length + 2}"><b>${nome}</b><span>${desc}</span></td></tr>`;
-  const AVISO = {org: '<b>Orgânico</b>: visualizações, alcance e interações que a Meta classifica como não pagas; o que veio de anúncios (inclusive de posts impulsionados) fica de fora. Seguidores, novos seguidores e cliques na bio são do perfil e incluem quem chegou por anúncio: a entrada das campanhas de seguidores está no quadro "Anúncios de seguidores".',
+  const AVISO = {org: '<b>Orgânico</b>: visualizações, alcance e interações que a Meta classifica como não pagas; o que veio de anúncios (inclusive de posts impulsionados) fica de fora. Seguidores, novos seguidores e cliques na bio são do perfil e incluem quem chegou por anúncio: a entrada das campanhas de seguidores está no quadro "Anúncios de seguidores". As médias por post (visualizações por post, taxa de engajamento) descontam o impulsionamento de cada post: quando nenhum post do período recebeu verba, elas ficam iguais nos dois modos.',
     ads: 'Somente o que veio de <b>anúncios pagos</b> (impulsionamentos e anúncios exibidos com o perfil). Seguidores, cliques na bio e os números dos posts não mudam.',
     tot: '<b>Tudo (orgânico + anúncios)</b>: totais do perfil, como aparecem no Instagram e no Meta Business Suite. Abaixo de visualizações e interações aparece quanto veio de anúncios.'};
   h += `<div class="igmodo"><div class="seg" role="group" aria-label="Orgânico ou tudo">` +
@@ -5265,8 +5275,8 @@ function viewInstagram() {
       kpiCard({label: 'Interações', v: fN(c.interacoes), sub: `${fN(c.curtidas)} curtidas · ${fN(c.comentarios)} coment.${!org && c.anuncios ? ` · anúncios ${fN(c.anuncios.interacoes)}` : ''}`, d: igDelta(c.interacoes, p.interacoes), tip: `Curtidas, comentários, compartilhamentos e salvamentos no período (${MN.toLowerCase()})${!org && c.anuncios ? `: orgânico ${fN(c.organico.interacoes)} · anúncios ${fN(c.anuncios.interacoes)}` : ''}`}),
       kpiCard({label: 'Compart. e salvamentos', v: fN(c.compartilhamentos + c.salvamentos), sub: `${fN(c.compartilhamentos)} compart. · ${fN(c.salvamentos)} salvos`, d: igDelta(c.compartilhamentos + c.salvamentos, (p.compartilhamentos || 0) + (p.salvamentos || 0)), tip: 'Os sinais mais fortes de conteúdo relevante'}),
       kpiCard({label: 'Posts publicados', v: fN(c.posts), extra: igMetaPer(c.user, 'posts', c.posts, fN), sub: `${f1(c.dias_periodo ? c.posts / c.dias_periodo * 7 : null)} por semana${c.posts_colab ? ` · ${fN(c.posts_colab)} em collab` : ''}`, d: igDelta(c.posts, p.posts), tip: `Posts e reels publicados no período, como conta o Meta Business Suite: ${fN(c.posts_proprios)} do próprio perfil + ${fN(c.posts_colab)} em collab (post de outro perfil nosso em que este entrou como colaborador). Stories não entram. As médias por post usam só os posts do próprio perfil.`}),
-      kpiCard({label: 'Visualizações por post', v: fN(c.views_por_post == null ? null : Math.round(c.views_por_post)), sub: `${f1(c.interacoes_por_post)} interações por post`, d: igDelta(c.views_por_post, p.views_por_post, x => fN(Math.round(x))), tip: 'Média dos posts publicados no período (números de cada post até hoje)'}),
-      kpiCard({label: 'Taxa de engajamento', v: fP(c.engajamento_posts), sub: 'interações ÷ alcance dos posts', d: igDelta(c.engajamento_posts, p.engajamento_posts, fP), extra: igMetaPer(c.user, 'engajamento_posts', c.engajamento_posts, fP), tip: 'Soma das interações dos posts do período ÷ soma do alcance desses posts'}),
+      kpiCard({label: 'Visualizações por post', v: fN(c.views_por_post == null ? null : Math.round(c.views_por_post)), sub: `${f1(c.interacoes_por_post)} interações por post${c.posts_impulsionados ? ` · ${c.posts_impulsionados} com verba` : org && c.posts_proprios ? ' · nenhum post com verba' : ''}`, d: igDelta(c.views_por_post, p.views_por_post, x => fN(Math.round(x))), tip: org ? (c.posts_impulsionados ? `Média dos posts publicados no período, descontando o que veio de impulsionamento (${fN(c.posts_impulsionados)} post(s) do período teve verba)` : 'Média dos posts publicados no período. Nenhum post deste período foi impulsionado, por isso o número é IGUAL em Tudo e em Orgânico: as campanhas de seguidores e de conteúdo usam criativo próprio do anúncio, que não é um post do perfil e não entra nesta média.') : `Média dos posts publicados no período (números de cada post até hoje${c.posts_impulsionados ? `, incluindo o que o impulsionamento trouxe em ${fN(c.posts_impulsionados)} post(s)` : '; nenhum post deste período foi impulsionado'})`}),
+      kpiCard({label: 'Taxa de engajamento', v: fP(c.engajamento_posts), sub: 'interações ÷ alcance dos posts', d: igDelta(c.engajamento_posts, p.engajamento_posts, fP), extra: igMetaPer(c.user, 'engajamento_posts', c.engajamento_posts, fP), tip: `Soma das interações dos posts do período ÷ soma do alcance desses posts${org ? (c.posts_impulsionados ? ', descontando a parte paga dos posts impulsionados' : '. Nenhum post deste período foi impulsionado, por isso não muda entre Tudo e Orgânico') : ''}`}),
       kpiCard({label: 'Visualizações de stories', v: fN(c.views_stories), sub: `${c.stories_publicados != null ? `${fN(c.stories_publicados)} ${c.stories_publicados === 1 ? 'story publicado' : 'stories publicados'}${c.stories_pub_completo ? '' : '*'} · ` : ''}${fP(pctOf(c.views_stories, c.views))} das visualizações`, d: igDelta(c.views_stories, p.views_stories),
         extra: c.stories_pub_completo ? igMetaPer(c.user, 'stories_publicados', c.stories_publicados, fN, 'stories: ') : '', tip: `Visualizações dos stories publicados pelo perfil no período.${c.stories_pub_completo ? '' : ' *O painel conta stories publicados desde 04/11/2026.'}`}),
       kpiCard({label: 'Cliques no link da bio', v: fN(c.cliques_site), sub: 'toques no link do perfil', d: igDelta(c.cliques_site, p.cliques_site), extra: igMetaPer(c.user, 'cliques_site', c.cliques_site, fN), tip: 'Toques no link que aparece no perfil, abaixo da bio (não inclui links de stories nem de anúncios)'}),
