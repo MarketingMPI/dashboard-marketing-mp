@@ -2076,7 +2076,7 @@ const DIMS = [
   {k: 'etapas', nome: 'Etapa', h: 'et'}, {k: 'etiquetas', nome: 'Etiqueta', h: 'lb'}, {k: 'motivos', nome: 'Motivo da perda', h: 'mt', hidden: true}];
 let LEADS = [], BYID = new Map(), AGORA_STR = '', AGORA = 0, TODAY = '', MIN_DAY = '';
 const S = {
-  tab: 'macro', preset: '7d', de: '', ate: '', busca: '', perdaData: true, camp: '', igModo: 'org', offP: 'todos', offG: 'mensal', offT: '', offEv: '', offF: 'todos', offL: 'todos',
+  tab: 'macro', preset: '7d', de: '', ate: '', busca: '', perdaData: true, camp: '', igModo: 'tot', offP: 'todos', offG: 'mensal', offT: '', offEv: '', offF: 'todos', offL: 'todos',
   consultores: [], origens: [], status: [], etapas: [], etiquetas: [], motivos: [],
   ll: {sort: 'e', dir: -1, page: 0, quick: 'todos'}, lost: {sort: 'l', dir: -1, page: 0},
   cons: {sort: 'leads', dir: -1}, aging: null, tlAll: false, mapaM: 'carteira', consM: 'periodo', mapaOpen: {}
@@ -2139,6 +2139,7 @@ function writeHash() {
   if (S.tab === 'aplicacao' && S.aplPx) p.set('apx', S.aplPx);
   if (S.tab === 'insights') { if (S.insModo !== 'semanal') p.set('iv', S.insModo); if (S.insPer) p.set('ip', S.insPer); }
   if (S.tab === 'mppro' && S.mpModo !== 'periodo') { p.set('mpv', S.mpModo); if (S.mpMes) p.set('mpm', S.mpMes); }
+  if (S.tab === 'instagram' && S.igModo === 'org') p.set('ig', 'org');
   if (S.tab === 'performance' && S.pfModo === 'campanhas') { p.set('pfv', 'campanhas'); if (S.pfCamp) p.set('pfc', S.pfCamp); }
   const h = p.toString(), want = h ? '#' + h : '';
   if (want === location.hash || (!want && !location.hash)) return;
@@ -2168,7 +2169,7 @@ function readHash() {
   S.busca = '';   // campo de busca removido do Painel (pedido do usuário, 23/10/2026)
   S.perdaData = true;   // ganhos/perdidos sempre pela data em que aconteceram (regra única do painel, 10/11/2026)
   S.camp = CAMPANHAS[p.get('camp')] ? p.get('camp') : (p.get('trd') === '1' ? 'trd' : '');
-  S.igModo = IG_MODOS[p.get('ig')] ? p.get('ig') : 'org';
+  S.igModo = p.get('ig') === 'org' ? 'org' : 'tot';   // Instagram: Tudo (orgânico + anúncios) | Orgânico (12/2026)
   S.mpModo = ['mensal', 'metas'].includes(p.get('mpv')) ? p.get('mpv') : 'periodo';
   S.pfModo = p.get('pfv') === 'campanhas' ? 'campanhas' : 'geral';   // Performance: Visão geral | Campanhas (09/12/2026)
   S.pfCamp = /^[\w-]{1,40}$/.test(p.get('pfc') || '') ? p.get('pfc') : '';   // campanha escolhida nos miniblocos ('' = todas)
@@ -4927,16 +4928,85 @@ function igMetaPer(user, k, v, fmt, pref = '') {   // meta do período do filtro
   return igMetaTxt({alvo: Math.max(1, Math.round(k === 'cliques_site' ? M[k] * n / 28 : M[k][0] * n / 7))}, v, and, fmt, `meta proporcional (${n} dias)`, pref);
 }
 const IGE_FU = new Set(['novos_seguidores', 'deixaram_de_seguir', 'saldo_seguidores']);   // a Meta só informa a partir de 30/10/2025
+/* Instagram · acionador Tudo | Orgânico (12/2026, pedido do usuário). computeIG/audit entregam sempre o TOTAL (+ c.organico e
+   c.anuncios); o modo Orgânico só troca views, alcance, interações, curtidas, comentários, compart., salvos e a série diária
+   pelos do balde orgânico da Meta. Seguidores e cliques na bio são do perfil e não mudam. */
+const igAplica = c => S.igModo === 'org' && c && c.organico ? {...c, ...c.organico} : c;
+
+/* Anúncios de seguidores (12/2026): campanhas da Meta com "Seguidores" no nome (D.ig.seg_ads, ver sync_ig_seg). A Meta não diz
+   quantos seguidores cada anúncio trouxe: o painel mostra investimento, visitas ao perfil (resultado da campanha) e cruza com
+   os novos seguidores do perfil. ESTIMATIVA = novos seguidores nos dias de campanha − ritmo habitual (média diária dos 28 dias
+   anteriores à 1ª veiculação, sem anúncio) × nº de dias. */
+const igSegCamps = user => ((D.ig && D.ig.seg_ads && D.ig.seg_ads.camps) || []).filter(c => user === '*' || c.user === user);
+function igSegUser(user, de, ate) {
+  const camps = igSegCamps(user);
+  if (!camps.length) return null;
+  const ini = de || '0000-00-00', fim = ate && ate < TODAY ? ate : TODAY;
+  const dia = new Map();
+  camps.forEach(c => c.dias.forEach(([d, inv, impr, reach, vis, cli]) => { const x = dia.get(d) || {inv: 0, impr: 0, reach: 0, vis: 0, cli: 0};
+    x.inv += inv; x.impr += impr; x.reach += reach; x.vis += vis; x.cli += cli; dia.set(d, x); }));
+  const conta = ((D.ig && D.ig.contas) || []).find(c => c.user === user);
+  const nov = new Map(), sai = new Map();
+  const corte = addDays(TODAY, -2);   // a Meta ainda está fechando os 2 últimos dias (vêm como 0): não entram na conta
+  if (conta) conta.dias.forEach(r => { if (r[0] > corte) return; if (r[IGD.novos] != null) nov.set(r[0], r[IGD.novos]); if (r[IGD.saiu] != null) sai.set(r[0], r[IGD.saiu]); });
+  const veic = [...dia.keys()].filter(d => dia.get(d).inv > 0).sort();
+  const T = {inv: 0, impr: 0, reach: 0, vis: 0, cli: 0};
+  const dias = veic.filter(d => d >= ini && d <= fim).map(d => ({d, ...dia.get(d), nov: nov.has(d) ? nov.get(d) : null, sai: sai.has(d) ? sai.get(d) : null}));
+  dias.forEach(x => { for (const k of Object.keys(T)) T[k] += x[k]; });
+  const comN = dias.filter(x => x.nov != null);
+  const novosCamp = comN.reduce((a, x) => a + x.nov, 0);
+  let base = null;
+  if (veic.length) {   // ritmo habitual: 28 dias antes da 1ª veiculação, sem anúncio de seguidores
+    const v0 = veic[0], bd = []; for (let i = 1; i <= 28; i++) { const d = addDays(v0, -i); if (nov.has(d) && !dia.has(d)) bd.push(nov.get(d)); }
+    if (bd.length >= 7) base = bd.reduce((a, b) => a + b, 0) / bd.length;
+  }
+  const extra = base != null && comN.length ? Math.max(0, novosCamp - base * comN.length) : null;
+  const totalNovos = (() => { let s = 0, n = 0; for (const [d, v] of nov) if (d >= ini && d <= fim) { s += v; n++; } return n ? s : null; })();
+  return {...T, dias, novosCamp: comN.length ? novosCamp : null, diasN: comN.length, base, extra, totalNovos, camps,
+    custoVisita: T.vis ? T.inv / T.vis : null, custoNovo: T.inv && comN.length && novosCamp ? T.inv / novosCamp : null,
+    custoExtra: extra ? T.inv / extra : null, conv: T.vis && comN.length ? novosCamp / T.vis * 100 : null};
+}
+function igSegCalc(user, de, ate) {
+  if (user !== '*') return igSegUser(user, de, ate);
+  const us = [...new Set(igSegCamps('*').map(c => c.user))], L = us.map(u => igSegUser(u, de, ate)).filter(Boolean);
+  if (!L.length) return null;
+  const sm = k => L.reduce((a, x) => a + (x[k] || 0), 0);
+  const T = {inv: sm('inv'), impr: sm('impr'), reach: sm('reach'), vis: sm('vis'), cli: sm('cli')};
+  const extra = L.every(x => x.extra == null) ? null : L.reduce((a, x) => a + (x.extra || 0), 0);
+  return {...T, dias: [], extra, custoVisita: T.vis ? T.inv / T.vis : null, custoExtra: extra ? T.inv / extra : null, camps: igSegCamps('*')};
+}
+function igSegHtml(c, de, ate) {
+  const cs = igSegCamps(c.user);
+  if (!cs.length) return '';
+  const R = igSegUser(c.user, de, ate), per = periodCaption().replace(/^Leads por data de entrada /, '');
+  const nomes = cs.map(x => `${ESC(x.nome)} <span class="mut">(${x.status === 'ACTIVE' ? 'no ar' : x.status === 'PAUSED' || x.status === 'CAMPAIGN_PAUSED' ? 'pausada' : ESC(String(x.status || '').toLowerCase())})</span>`).join(' · ');
+  let h = `<div class="card mt"><div class="ch"><div><h3>Anúncios de seguidores · @${ESC(c.user)}</h3><p>${per} · ${nomes}</p></div></div>`;
+  if (!R.dias.length) return h + `<div class="mut" style="padding:4px 18px 16px">Nenhuma campanha de seguidores veiculou neste período. Escolha um período com a campanha no ar no filtro de datas.</div></div>`;
+  const hab = R.base != null ? `${f1(R.base)}/dia sem anúncio` : 'sem base de comparação';
+  h += `<div class="kpis k6" style="padding:0 18px">` + [
+    kpiCard({label: 'Investimento', v: fRc(R.inv), sub: `${fN(R.dias.length)} ${R.dias.length === 1 ? 'dia' : 'dias'} no ar · ${fRc(R.inv / R.dias.length)} por dia`, tip: 'Valor gasto nas campanhas de seguidores deste perfil no período (leitura direta da Meta)'}),
+    kpiCard({label: 'Visitas ao perfil', v: fN(R.vis), sub: `${fN(R.impr)} impressões · ${R.custoVisita != null ? fRc(R.custoVisita) : '–'} por visita`, tip: 'Resultado da campanha na Meta (objetivo Engajamento > Perfil do Instagram): pessoas que abriram o perfil a partir do anúncio'}),
+    kpiCard({label: 'Novos seguidores do perfil', v: fN(R.novosCamp), sub: R.novosCamp != null ? `${f1(R.novosCamp / R.diasN)}/dia nos dias de anúncio · habitual ${hab}` : 'a Meta ainda não informou', tip: 'TOTAL do perfil nos dias em que o anúncio esteve no ar (orgânico + anúncio). A Meta não separa quem seguiu pelo anúncio.'}),
+    kpiCard({label: 'Seguidores acima do ritmo', v: R.extra == null ? '–' : '≈ ' + fN(Math.round(R.extra)), sub: R.extra == null ? 'sem base de comparação' : `estimativa · novos − ${f1(R.base)}/dia habitual × ${fN(R.diasN)} dias`, tip: 'ESTIMATIVA do que o anúncio trouxe a mais: novos seguidores nos dias de campanha menos o ritmo médio dos 28 dias anteriores à 1ª veiculação (dias sem anúncio de seguidores). Não é contagem oficial da Meta.'}),
+    kpiCard({label: 'Custo por seguidor', v: R.custoExtra != null ? fRc(R.custoExtra) : '–', sub: R.custoNovo != null ? `estimado · se todos os novos fossem do anúncio: ${fRc(R.custoNovo)}` : 'estimado', tip: 'Investimento ÷ seguidores acima do ritmo (estimativa). Embaixo, o piso: investimento ÷ TODOS os novos seguidores do perfil no período.'}),
+    kpiCard({label: 'Visita que virou seguidor', v: R.conv != null ? fP(R.conv) : '–', sub: 'novos seguidores ÷ visitas ao perfil', tip: 'Novos seguidores do perfil (todas as origens) ÷ visitas ao perfil vindas do anúncio, nos dias de campanha. É um teto: parte dos seguidores não veio do anúncio.'}),
+  ].join('') + `</div>`;
+  const linhas = R.dias.slice().reverse().slice(0, 31);
+  h += `<div class="tw"><table class="t"><thead><tr><th>Dia</th><th class="num">Investimento</th><th class="num">Impressões</th><th class="num">Visitas ao perfil</th><th class="num">Custo por visita</th><th class="num">Novos seguidores</th><th class="num">Deixaram de seguir</th></tr></thead><tbody>` +
+    linhas.map(x => `<tr><td>${fDay(x.d)}</td><td class="num">${fRc(x.inv)}</td><td class="num">${fN(x.impr)}</td><td class="num">${fN(x.vis)}</td><td class="num">${x.vis ? fRc(x.inv / x.vis) : '–'}</td><td class="num">${x.nov == null ? '–' : fN(x.nov)}</td><td class="num">${x.sai == null ? '–' : fN(x.sai)}</td></tr>`).join('') +
+    `<tr class="tot"><td><b>Total</b></td><td class="num"><b>${fRc(R.inv)}</b></td><td class="num"><b>${fN(R.impr)}</b></td><td class="num"><b>${fN(R.vis)}</b></td><td class="num"><b>${R.custoVisita != null ? fRc(R.custoVisita) : '–'}</b></td><td class="num"><b>${R.novosCamp == null ? '–' : fN(R.novosCamp)}</b></td><td class="num"></td></tr></tbody></table></div>`;
+  return h + `<div class="mut" style="font-size:12px;padding:8px 18px 14px">A Meta informa investimento e visitas ao perfil de cada campanha, mas <b>não diz quantos seguidores vieram de cada anúncio</b>. Por isso os novos seguidores são os do perfil inteiro (orgânico + anúncio) e o painel estima o que passou do ritmo habitual. Quanto mais dias de anúncio, mais confiável a estimativa.${R.totalNovos != null && R.novosCamp != null && R.totalNovos !== R.novosCamp ? ` No período todo o perfil ganhou ${fN(R.totalNovos)} seguidores (${fN(R.totalNovos - R.novosCamp)} em dias sem anúncio).` : ''}</div></div>`;
+}
 function igEvoSerie(g) {
   const IG = D.ig;
   if (!IG || !IG.contas || !IG.contas.length) return null;
   const ini = IG.contas.map(c => (c.dias.find(r => r[IGD.views] != null) || [])[0]).filter(Boolean).sort()[0];
   if (!ini) return null;
-  const key = 'igevo|' + g + '|' + ini + '|' + TODAY;
+  const key = 'igevo|' + g + '|' + ini + '|' + TODAY + '|' + S.igModo;
   if (MEMO.has(key)) return MEMO.get(key);
   const bs = mpBuckets(g, ini).map(b => {
     const R = computeIG(IG, {de: b.de < ini ? ini : b.de, ate: b.ate}, TODAY);
-    return {...b, contas: R ? R.contas : []};
+    return {...b, contas: R ? R.contas.map(igAplica) : []};
   });
   const out = {ini, bs, g};
   MEMO.set(key, out);
@@ -5085,7 +5155,7 @@ function igEvoHtml(contasInfo, vw, perfilId) {   // um bloco por perfil (11/11/2
   const perfil = perfilId || 'todos', conta = contasInfo.find(c => c.id === perfil);
   const n = E.bs.length, sel = Number.isInteger(S.mpMB) && S.mpMB >= 0 && S.mpMB < n ? S.mpMB : n - 1;
   const W = Math.max(320, window.innerWidth > 1100 ? (vw - 16) * 2 / 3 - 34 : vw - 44);
-  let h = `<div class="mph mt"><span>EVOLUÇÃO${conta ? ' · @' + ESC(conta.user) : ''}</span>orgânico + anúncios · não depende do filtro de datas do topo · dados desde ${fDay(E.ini)} · clique numa barra para ver o período no card${conta && IG_METAS[conta.user] ? ' · metas de nov/26 do responsável de redes sociais' : ''}</div>`;
+  let h = `<div class="mph mt"><span>EVOLUÇÃO${conta ? ' · @' + ESC(conta.user) : ''}</span>${S.igModo === 'org' ? 'só orgânico' : 'orgânico + anúncios'} · não depende do filtro de datas do topo · dados desde ${fDay(E.ini)} · clique numa barra para ver o período no card${conta && IG_METAS[conta.user] ? ' · metas de nov/26 do responsável de redes sociais' : ''}</div>`;
   h += `<div class="aplpx"><span>Período</span><div class="seg">${MPG.map(([kk, l]) => `<button type="button" data-mpg="${kk}" class="${g === kk ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
   const nomeG = (MPG.find(z => z[0] === g) || [])[2];
   IGE_GRUPOS.forEach(([gt, gs, ks], gi) => {
@@ -5103,9 +5173,9 @@ function viewInstagram() {
   let h = viewHead('Instagram', `Redes Sociais · ${periodCaption().replace(/^Leads por data de entrada /, '')}`);
   if (IGP.erro) h += `<div class="note">Última leitura do Instagram: ${ESC(IGP.erro)}. Os números abaixo são os da leitura anterior.</div>`;
   if (!igRaw) return h + `<div class="card">${emptyBox('Dados do Instagram indisponíveis', 'Não foi possível ler as contas nesta atualização.')}</div>`;
-  const modo = 'tot', MN = IG_MODOS[modo].nome, org = false;   // 11/12/2026: total do perfil (orgânico + anúncios), como o app; antes só orgânico (16/10/2026)
-  const aplica = c => c;   // computeIG já entrega o total (IGD = colunas 1-8)
-  const deAds = (c, k) => c && c.anuncios && c.anuncios[k] ? `<div class="igd">${fN(c.anuncios[k])} de anúncios</div>` : '';
+  const modo = S.igModo === 'org' ? 'org' : 'tot', MN = IG_MODOS[modo].nome, org = modo === 'org';   // acionador Tudo | Orgânico (12/2026); 11/12: padrão = total do perfil
+  const aplica = igAplica;   // computeIG entrega sempre o total (IGD = colunas 1-8); no modo Orgânico troca pelo balde orgânico
+  const deAds = (c, k) => !org && c && c.anuncios && c.anuncios[k] ? `<div class="igd">${fN(c.anuncios[k])} de anúncios</div>` : '';
   const ig = {...igRaw, contas: igRaw.contas.map(aplica)};   // cópia: cur()/prev() ficam em cache e não podem ser alterados
   const pmap = new Map((pg ? pg.contas : []).map(c => [c.id, aplica(c)]));
   const incompleto = ig.contas.some(c => c.dias_periodo && c.dias_com_dados < c.dias_periodo);
@@ -5124,6 +5194,7 @@ function viewInstagram() {
     o.stories_pub_completo = L.every(x => x.stories_pub_completo);
     o.views_por_post = o.posts_proprios ? o.posts_views / o.posts_proprios : null;
     o.engajamento_posts = o.posts_alcance ? o.posts_inter / o.posts_alcance * 100 : null;
+    o.user = '*';
     o.anuncios = {views: L.reduce((a, x) => a + ((x.anuncios || {}).views || 0), 0), interacoes: L.reduce((a, x) => a + ((x.anuncios || {}).interacoes || 0), 0)};
     return o; };
   const TOT = igTot(ig.contas), PTOT = igTot(ig.contas.map(c => pmap.get(c.id)).filter(Boolean));
@@ -5136,11 +5207,14 @@ function viewInstagram() {
     const dif = abs && fv(c) != null && fv(p) != null ? `<div class="igd">${sinal(fv(c) - fv(p), fmt)} vs ${fmt(fv(p))}</div>` : '';
     return `<td class="num"><b>${v == null ? '–' : fmt(v)}</b>${parcial ? '<sup class="mut" title="só os últimos 30 dias">*</sup>' : ''} ${igVar(fv(c), fv(p))}${dif}${xk ? deAds(c, xk) : ''}${mk && mkOk(c) ? igMetaPer(c.user, mk, v, fmt) : ''}</td>`; }).join('') + totCell(lab, f, fmt, fv, abs, xk) + '</tr>';
   // Comparativo em categorias (04/12/2026, pedido do usuário): Produção → Atração → Retenção → Engajamento
+  const segR = c => igSegCalc(c.user || '*', S.de, S.ate);
   const catRow = (nome, desc) => `<tr class="igcat"><td colspan="${ig.contas.length + 2}"><b>${nome}</b><span>${desc}</span></td></tr>`;
-  const AVISO = {org: 'Somente resultados <b>orgânicos</b>: visualizações, alcance e interações vindas de anúncios pagos ficam de fora.',
+  const AVISO = {org: '<b>Orgânico</b>: visualizações, alcance e interações que a Meta classifica como não pagas; o que veio de anúncios (inclusive de posts impulsionados) fica de fora. Seguidores, novos seguidores e cliques na bio são do perfil e incluem quem chegou por anúncio: a entrada das campanhas de seguidores está no quadro "Anúncios de seguidores".',
     ads: 'Somente o que veio de <b>anúncios pagos</b> (impulsionamentos e anúncios exibidos com o perfil). Seguidores, cliques na bio e os números dos posts não mudam.',
-    tot: '<b>Orgânico + anúncios</b>: totais do perfil, como aparecem no Instagram e no Meta Business Suite. Abaixo de visualizações e interações aparece quanto veio de anúncios.'};
-  h += `<div class="note">${AVISO.tot}</div>`;
+    tot: '<b>Tudo (orgânico + anúncios)</b>: totais do perfil, como aparecem no Instagram e no Meta Business Suite. Abaixo de visualizações e interações aparece quanto veio de anúncios.'};
+  h += `<div class="igmodo"><div class="seg" role="group" aria-label="Orgânico ou tudo">` +
+    [['tot', 'Tudo', 'orgânico + anúncios, como o app do Instagram'], ['org', 'Orgânico', 'só o que a Meta classifica como não pago']].map(([k, l, tp]) => `<button type="button" data-igmodo="${k}" class="${modo === k ? 'on' : ''}" data-tip="${ESC(tp)}">${l}</button>`).join('') + `</div></div>`;
+  h += `<div class="note">${AVISO[modo]}</div>`;
   /* Menu de perfis (11/11/2026): a aba abre só no Comparativo; cada ícone mostra todos os dados de um perfil. */
   const selP = S.igP && ig.contas.some(c => c.id === S.igP) ? S.igP : null;
   const ini = u => ESC(({'meupatrimonio.nacional': 'MP', 'rede.meupatrimonio': 'RD', 'gabriel.meupatrimonio': 'GB', 'renanlimacfp': 'RL'})[u] || u.slice(0, 2).toUpperCase());
@@ -5167,7 +5241,12 @@ function viewInstagram() {
     catRow('Engajamento', 'quem interage com o conteúdo') +
     row('Interações', c => c.interacoes, fN, 'Curtidas, comentários, compartilhamentos e salvamentos (orgânico + anúncios). Embaixo, quanto veio de anúncios pagos.', undefined, false, '', undefined, 'interacoes') +
     row('Taxa de engajamento dos posts', c => c.engajamento_posts, fP, '', undefined, false, 'engajamento_posts') +
-    row('Cliques no link da bio', c => c.cliques_site, fN, 'Toques no link que aparece no perfil, abaixo da bio (não inclui links de stories nem de anúncios)', undefined, false, 'cliques_site') + `</tbody></table></div><p class="mut" style="font-size:12px;margin:8px 16px 14px">Clique no ícone de um perfil, acima, para ver todos os dados dele.</p></div>`;
+    row('Cliques no link da bio', c => c.cliques_site, fN, 'Toques no link que aparece no perfil, abaixo da bio (não inclui links de stories nem de anúncios)', undefined, false, 'cliques_site') +
+    (igSegCamps('*').length ? catRow('Anúncios de seguidores', 'campanhas da Meta com objetivo de seguidores · entrada no perfil') +
+    row('Investimento em anúncios', c => (segR(c) || {}).inv || null, fRc, 'Gasto das campanhas de seguidores do perfil no período (Meta Ads)', () => null) +
+    row('Visitas ao perfil (anúncio)', c => (segR(c) || {}).vis || null, fN, 'Pessoas que abriram o perfil a partir do anúncio (resultado da campanha na Meta)', () => null) +
+    row('Custo por visita', c => (segR(c) || {}).custoVisita, fRc, 'Investimento ÷ visitas ao perfil', () => null) +
+    row('Seguidores acima do ritmo (estimativa)', c => (segR(c) || {}).extra == null ? null : Math.round(segR(c).extra), fN, 'ESTIMATIVA: novos seguidores nos dias de campanha menos o ritmo médio dos 28 dias anteriores à 1ª veiculação. A Meta não informa seguidores por anúncio.', () => null) : '') + `</tbody></table></div><p class="mut" style="font-size:12px;margin:8px 16px 14px">Clique no ícone de um perfil, acima, para ver todos os dados dele.</p></div>`;
   // ---- bloco do perfil escolhido no menu
   const vw = document.getElementById('view').clientWidth || 900;
   const contasInfo = ig.contas.map(c => ({id: c.id, user: c.user}));
@@ -5181,9 +5260,9 @@ function viewInstagram() {
         sub: `saldo <b>${fSaldo(igSaldo(c))}</b> no período · ${fN(c.novos_seguidores)} entraram − ${fN(c.deixaram_de_seguir)} saíram`,
         d: igDelta(c.seguidores_fim, p.seguidores_fim), extra: igSegNorte(c.user, c.seguidores_fim ?? c.seguidores_hoje) + igMetaPer(c.user, 'novos_seguidores', c.novos_seguidores, fN, 'novos: ') + igMetaPer(c.user, 'saldo_seguidores', igSaldo(c), fSaldo, 'saldo: '),
         tip: 'Total de seguidores no último dia do período. Embaixo, o saldo do período: quem começou a seguir menos quem deixou de seguir.'}),
-      kpiCard({label: 'Visualizações', v: fN(c.views), sub: `${f1(c.dias_com_dados ? c.views / c.dias_com_dados : null)} por dia${c.anuncios ? ` · orgânico ${fN(c.organico.views)} · anúncios ${fN(c.anuncios.views)}` : ''}`, d: igDelta(c.views, p.views), extra: igMetaPer(c.user, 'views', c.views, fN), tip: org ? 'Vezes que posts, reels e stories do perfil foram vistos no período, SEM as visualizações de anúncios pagos' : modo === 'ads' ? 'Visualizações vindas de anúncios pagos no período' : 'Total de visualizações do perfil (orgânico + anúncios)'}),
+      kpiCard({label: 'Visualizações', v: fN(c.views), sub: `${f1(c.dias_com_dados ? c.views / c.dias_com_dados : null)} por dia${!org && c.anuncios ? ` · orgânico ${fN(c.organico.views)} · anúncios ${fN(c.anuncios.views)}` : ''}`, d: igDelta(c.views, p.views), extra: igMetaPer(c.user, 'views', c.views, fN), tip: org ? 'Vezes que posts, reels e stories do perfil foram vistos no período, SEM as visualizações de anúncios pagos' : modo === 'ads' ? 'Visualizações vindas de anúncios pagos no período' : 'Total de visualizações do perfil (orgânico + anúncios)'}),
       kpiCard({label: 'Alcance no período', v: fN(c.alcance_medio_dia == null ? null : Math.round(c.alcance_medio_dia)), sub: `contas alcançadas · ${fN(c.dias_com_dados ? Math.round(c.alcance_medio_dia / c.dias_com_dados) : null)} por dia`, d: igDelta(c.alcance_medio_dia, p.alcance_medio_dia, x => fN(Math.round(x))), tip: `Soma do alcance de cada dia do período do filtro (${MN.toLowerCase()}). A mesma pessoa alcançada em dias diferentes conta em cada dia, por isso fica acima do "contas alcançadas" do app.`}),
-      kpiCard({label: 'Interações', v: fN(c.interacoes), sub: `${fN(c.curtidas)} curtidas · ${fN(c.comentarios)} coment.${c.anuncios ? ` · anúncios ${fN(c.anuncios.interacoes)}` : ''}`, d: igDelta(c.interacoes, p.interacoes), tip: `Curtidas, comentários, compartilhamentos e salvamentos no período (${MN.toLowerCase()})${c.anuncios ? `: orgânico ${fN(c.organico.interacoes)} · anúncios ${fN(c.anuncios.interacoes)}` : ''}`}),
+      kpiCard({label: 'Interações', v: fN(c.interacoes), sub: `${fN(c.curtidas)} curtidas · ${fN(c.comentarios)} coment.${!org && c.anuncios ? ` · anúncios ${fN(c.anuncios.interacoes)}` : ''}`, d: igDelta(c.interacoes, p.interacoes), tip: `Curtidas, comentários, compartilhamentos e salvamentos no período (${MN.toLowerCase()})${!org && c.anuncios ? `: orgânico ${fN(c.organico.interacoes)} · anúncios ${fN(c.anuncios.interacoes)}` : ''}`}),
       kpiCard({label: 'Compart. e salvamentos', v: fN(c.compartilhamentos + c.salvamentos), sub: `${fN(c.compartilhamentos)} compart. · ${fN(c.salvamentos)} salvos`, d: igDelta(c.compartilhamentos + c.salvamentos, (p.compartilhamentos || 0) + (p.salvamentos || 0)), tip: 'Os sinais mais fortes de conteúdo relevante'}),
       kpiCard({label: 'Posts publicados', v: fN(c.posts), extra: igMetaPer(c.user, 'posts', c.posts, fN), sub: `${f1(c.dias_periodo ? c.posts / c.dias_periodo * 7 : null)} por semana${c.posts_colab ? ` · ${fN(c.posts_colab)} em collab` : ''}`, d: igDelta(c.posts, p.posts), tip: `Posts e reels publicados no período, como conta o Meta Business Suite: ${fN(c.posts_proprios)} do próprio perfil + ${fN(c.posts_colab)} em collab (post de outro perfil nosso em que este entrou como colaborador). Stories não entram. As médias por post usam só os posts do próprio perfil.`}),
       kpiCard({label: 'Visualizações por post', v: fN(c.views_por_post == null ? null : Math.round(c.views_por_post)), sub: `${f1(c.interacoes_por_post)} interações por post`, d: igDelta(c.views_por_post, p.views_por_post, x => fN(Math.round(x))), tip: 'Média dos posts publicados no período (números de cada post até hoje)'}),
@@ -5192,6 +5271,7 @@ function viewInstagram() {
         extra: c.stories_pub_completo ? igMetaPer(c.user, 'stories_publicados', c.stories_publicados, fN, 'stories: ') : '', tip: `Visualizações dos stories publicados pelo perfil no período.${c.stories_pub_completo ? '' : ' *O painel conta stories publicados desde 04/11/2026.'}`}),
       kpiCard({label: 'Cliques no link da bio', v: fN(c.cliques_site), sub: 'toques no link do perfil', d: igDelta(c.cliques_site, p.cliques_site), extra: igMetaPer(c.user, 'cliques_site', c.cliques_site, fN), tip: 'Toques no link que aparece no perfil, abaixo da bio (não inclui links de stories nem de anúncios)'}),
     ].join('') + '</div>';
+    h += igSegHtml(c, S.de, S.ate);
     const ins = igInsights(c, p);
     h += `<div class="g g32 mt"><div class="card"><div class="ch"><div><h3>Visualizações × interações por dia · ${MN}</h3><p>${org ? `Sem anúncios pagos${c.views_anuncios ? ` (${fN(c.views_anuncios)} visualizações de anúncios ficaram de fora)` : ''}` : modo === 'ads' ? 'Só o que veio de anúncios pagos' : `Totais do perfil (orgânico + anúncios)${c.anuncios && c.anuncios.views ? ` · ${fN(c.anuncios.views)} visualizações vieram de anúncios` : ''}`} · barras = visualizações · linha = interações · engajamento do período: <b>${c.views ? fP(c.interacoes / c.views * 100) : '–'}</b> (interações ÷ visualizações)</p></div>
         <div class="lg"><span><i style="background:${cor}"></i>Visualizações</span><span><i style="background:#a020f0"></i>Interações</span></div></div>${igChart(c.serie, window.innerWidth > 1100 ? vw * 2 / 3 - 60 : vw - 44, cor)}</div>
@@ -5225,6 +5305,8 @@ function viewInstagram() {
     <li><b>Fonte:</b> API oficial da Meta (Instagram), contas ${ig.contas.map(c => '@' + ESC(c.user)).join(', ')}. Atualiza junto com o dashboard. ${(IGP.sem_permissao || []).length ? `@${IGP.sem_permissao.map(ESC).join(', @')} aparece no Business, mas a Meta não libera os insights para o app (precisa conceder acesso).` : ''}</li>
     <li><b>Variação:</b> sempre contra o período anterior de mesmo tamanho.</li>
     <li><b>Total (orgânico + anúncios):</b> visualizações, alcance e interações são os totais do perfil, os mesmos do app do Instagram e do Meta Business Suite. Abaixo dos números aparece quanto veio de anúncios pagos (a Meta informa a separação dia a dia). Seguidores, novos seguidores e cliques no link da bio são do perfil.</li>
+    <li><b>Tudo × Orgânico:</b> o acionador no topo troca os números de visualizações, alcance e interações. <b>Tudo</b> = orgânico + anúncios (como o app). <b>Orgânico</b> = só o que a Meta classifica como não pago, para medir o crescimento do conteúdo mesmo quando há dinheiro nos anúncios. Seguidores e cliques na bio são do perfil e não mudam.</li>
+    <li><b>Anúncios de seguidores:</b> investimento e visitas ao perfil vêm das campanhas da Meta com "Seguidores" no nome. A Meta não separa quantos seguidores vieram de cada anúncio; o painel mostra os novos seguidores do perfil nos dias de campanha e uma estimativa do que passou do ritmo habitual.</li>
     <li><b>Alcance no período</b> é a soma do alcance de cada dia: a mesma pessoa alcançada em dias diferentes conta em cada dia, por isso fica acima do "contas alcançadas" do app, que conta cada pessoa uma vez.</li>
     <li><b>Posts:</b> feed e reels publicados no período, com os números acumulados de cada post até hoje. Stories não entram.</li>
     <li><b>Posts impulsionados:</b> quando um post do perfil vira anúncio ("usar publicação existente" no Gerenciador), os números daquele post passam a somar orgânico + pago. O painel busca o lado pago direto na conta de anúncios e mostra a separação no quadro "Posts impulsionados"; o orgânico é o total do post menos o pago. O Top 5 de melhores posts ordena pelas visualizações orgânicas, para não comparar post turbinado com post sem mídia.</li>
@@ -7114,6 +7196,8 @@ function bindEvents() {
       if (offev) { S.offEv = S.offEv === offev.dataset.offev ? '' : offev.dataset.offev; S.offF = 'todos'; }
       if (offf) S.offF = offf.dataset.offf;
       renderView(); window.scrollTo(0, y); return; }
+    const igm = t.closest('[data-igmodo]');
+    if (igm) { S.igModo = igm.dataset.igmodo === 'org' ? 'org' : 'tot'; writeHash(); renderView(); return; }
     const igp = t.closest('[data-igp]');
     if (igp) { S.igP = igp.dataset.igp || null; S.mpMB = null; renderView(); const m = document.querySelector('#view .igmenu'); if (m) window.scrollTo(0, Math.max(0, m.getBoundingClientRect().top + scrollY - 90)); return; }
     const ighp = t.closest('[data-ighp]'), ighm = t.closest('[data-ighm]');

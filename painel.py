@@ -915,6 +915,57 @@ def ga4_payload(g, midia=None):
             "eventos": GA4_EVENTOS, "atualizado_em": g.get("atualizado_em"), "erro": g.get("erro")}
 
 
+IG_SEG_DESDE = "2026-11-01"   # campanhas de seguidores: a 1ª começou em dez/2026; a releitura é barata (1 chamada por vez)
+IG_SEG_USER = (("gabriel", "gabriel.meupatrimonio"), ("renan", "renanlimacfp"), ("rede", "rede.meupatrimonio"),
+               ("nacional", "meupatrimonio.nacional"), ("meu patrim", "meupatrimonio.nacional"))
+
+
+def ig_seg_user(nome):
+    """Perfil do Instagram a que uma campanha de seguidores pertence (pelo nome: '[B2C] Gabriel - Seguidores IG - Perfil')."""
+    n = (nome or "").lower()
+    for chave, user in IG_SEG_USER:
+        if chave in n: return user
+    return None
+
+
+def sync_ig_seg(old):
+    """Campanhas da Meta com intenção de SEGUIDORES (objetivo Engajamento > Perfil do Instagram): investimento, impressões,
+    alcance e visitas ao perfil por dia. A Meta não informa quantos seguidores cada anúncio trouxe; o painel cruza essas
+    visitas com os novos seguidores do perfil (API do Instagram). SOMENTE LEITURA."""
+    old = old or {}
+    tok = meta_token()
+    if not tok: return {**old, "erro": "sem token da Meta"}
+    ate = datetime.now(BRT).strftime("%Y-%m-%d")
+    try:
+        camps = {c["id"]: c for c in meta_get(f"{META_ACCOUNT}/campaigns", tok, limit=200, fields="id,name,objective,effective_status,created_time")
+                 if re.search(r"seguidor", c.get("name") or "", re.I)}
+        rows = meta_get(f"{META_ACCOUNT}/insights", tok, level="campaign", time_increment=1, limit=500,
+                        time_range=json.dumps({"since": IG_SEG_DESDE, "until": ate}),
+                        filtering=json.dumps([{"field": "campaign.name", "operator": "CONTAIN", "value": "Seguidores"}]),
+                        fields="campaign_id,campaign_name,spend,impressions,reach,inline_link_clicks,results")
+    except Exception as e:
+        return {**old, "erro": f"falha ao consultar a Meta ({getattr(e, 'code', None) or type(e).__name__})"}
+    por = {}
+    for r in rows:
+        cid = r.get("campaign_id")
+        c = camps.get(cid) or {"name": r.get("campaign_name")}
+        visitas = 0
+        for x in r.get("results") or []:
+            if x.get("indicator") == "profile_visit_view":
+                visitas += sum(int(float(v.get("value") or 0)) for v in x.get("values") or [])
+        d = por.setdefault(cid, {"id": cid, "nome": c.get("name"), "user": ig_seg_user(c.get("name")), "status": c.get("effective_status"),
+                                 "criada": (c.get("created_time") or "")[:10], "dias": []})
+        d["dias"].append([r["date_start"], int(round(float(r.get("spend") or 0) * 100)), int(r.get("impressions") or 0),
+                          int(r.get("reach") or 0), visitas, int(r.get("inline_link_clicks") or 0)])
+    for cid, c in camps.items():   # campanha criada e ainda sem veiculação também aparece (status)
+        por.setdefault(cid, {"id": cid, "nome": c.get("name"), "user": ig_seg_user(c.get("name")), "status": c.get("effective_status"),
+                             "criada": (c.get("created_time") or "")[:10], "dias": []})
+        por[cid]["status"] = c.get("effective_status")
+    for c in por.values(): c["dias"].sort()
+    return {"camps": sorted((c for c in por.values() if c["user"]), key=lambda c: c["criada"]), "erro": None,
+            "atualizado_em": datetime.now(BRT).strftime("%Y-%m-%dT%H:%M:%S-03:00")}
+
+
 def sync_ig_ads(old):
     """Lado PAGO das publicações do Instagram usadas em anúncio ("usar publicação existente" no Gerenciador).
     Soma todos os anúncios que apontam para o mesmo post (effective_instagram_media_id); o ig_payload junta com o
@@ -1379,8 +1430,8 @@ def ig_seguidores_por_dia(c):
     return sorted(out)
 
 
-def ig_payload(ig, ads=None):
-    out = {"contas": [], "erro": (ig or {}).get("erro"), "atualizado_em": (ig or {}).get("atualizado_em"), "sem_permissao": IG_SEM_PERMISSAO}
+def ig_payload(ig, ads=None, seg=None):
+    out = {"contas": [], "seg_ads": {"camps": (seg or {}).get("camps") or [], "erro": (seg or {}).get("erro"), "atualizado_em": (seg or {}).get("atualizado_em")}, "erro": (ig or {}).get("erro"), "atualizado_em": (ig or {}).get("atualizado_em"), "sem_permissao": IG_SEM_PERMISSAO}
     todas = ((ig or {}).get("contas") or {})
     pagos = ((ads or {}).get("posts") or {})
     bs = ig_bs_load()
@@ -2004,6 +2055,8 @@ def collect(full=False):
     cache["mppro"] = mppro_payload(cache["midia"], cache.get("mppro"))
     cache["ig"] = sync_instagram(cache.get("ig"))
     cache["ig_ads"] = sync_ig_ads(cache.get("ig_ads"))
+    cache["ig_seg"] = sync_ig_seg(cache.get("ig_seg"))
+    print("Instagram anúncios de seguidores:", cache["ig_seg"].get("erro") or f'{len(cache["ig_seg"]["camps"])} campanha(s)')
     cache["ga4"] = sync_ga4(cache.get("ga4"))
     cache["youtube"] = sync_youtube(cache.get("youtube"))
     print("YouTube:", cache["youtube"].get("erro") or f"coletado em {fdm(cache['youtube'].get('coletado_em'))}, dias fechados até {cache['youtube'].get('ate')}")
@@ -2015,7 +2068,7 @@ def collect(full=False):
     tmp = CACHE.with_suffix(".tmp"); tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8"); tmp.replace(CACHE)
     snap = {"gerado_em": now.astimezone(BRT).strftime("%Y-%m-%dT%H:%M:%S-03:00"),
             "stages": [{"id": s, "nome": n} for s, n in STAGES],
-            "tipos": TYPE_NAMES, "equipe": EQUIPE, "leads": leads, "midia": midia_payload(cache["midia"]), "meta_conta": meta_conta_payload(cache.get("meta_conta")), "mppro": cache["mppro"], "ig": ig_payload(cache["ig"], cache.get("ig_ads")), "ga4": ga4_payload(cache.get("ga4"), cache.get("midia")), "mphub": mphub_payload(), "mppro_alunos": alunos_payload(), "youtube": youtube_payload(cache.get("youtube")), "aplicacao": aplicacao_payload(cache),
+            "tipos": TYPE_NAMES, "equipe": EQUIPE, "leads": leads, "midia": midia_payload(cache["midia"]), "meta_conta": meta_conta_payload(cache.get("meta_conta")), "mppro": cache["mppro"], "ig": ig_payload(cache["ig"], cache.get("ig_ads"), cache.get("ig_seg")), "ga4": ga4_payload(cache.get("ga4"), cache.get("midia")), "mphub": mphub_payload(), "mppro_alunos": alunos_payload(), "youtube": youtube_payload(cache.get("youtube")), "aplicacao": aplicacao_payload(cache),
             "meta": {"pipeline": "B2C Funil Alpha (45)", "excluidos_teste": excl.get("teste", 0), "excluidos_pgbl": excl.get("pgbl", 0),
                      "coleta": "completa" if was_full else f"incremental ({n_changed} negócios atualizados)",
                      "erro_pipedrive": erro_pd, "pipedrive_em": cache.get("last_run"),
