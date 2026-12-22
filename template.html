@@ -3690,7 +3690,7 @@ const INS_REGISTRO = [
   {d: '2026-10-26', area: 'Pipedrive · n8n', t: 'Rodízio automático de consultores nos leads Digital',
     resumo: 'Todo lead novo com a etiqueta <b>Digital</b> no B2C Funil Alpha passa a ganhar um consultor sorteado automaticamente, sem ninguém precisar assumir o lead à mão.',
     como: ['A cada 5 minutos, uma automação no n8n procura negócios abertos no B2C Funil Alpha, com a etiqueta Digital, que ainda estão com o dono <b>Marketing</b>',
-      'Sorteia o dono entre <b>Victor Carvalho</b>, <b>Pedro Francisco</b>, <b>Leonardo Orefice</b> (exibido no painel como Time Santos) e <b>Danilo Ribeiro</b>',
+      'Sorteia o dono entre <b>Victor Carvalho</b>, <b>Pedro Francisco</b>, <b>Leonardo Orefice</b> e <b>Danilo Ribeiro</b>',
       'O sorteio é em rodadas: a ordem muda a cada rodada, mas ninguém recebe um 2º lead antes de os quatro receberem um (divisão igual, sem sequência para a mesma pessoa)',
       'As 5 atividades da cadência (A01 a A15) passam junto para o consultor sorteado, que já as vê na própria agenda',
       'O lead ganha dono de 2 a 7 minutos depois de entrar (o fluxo espera a cadência ser criada). Se alguém assumir o lead à mão antes disso, o fluxo não mexe nele',
@@ -3731,7 +3731,7 @@ function insMetasConsHtml(P, modo, xT, CP, opt) {
   opt = opt || {}; const mk = opt.mk || insF;
   const R = run(mk({de: P.de, ate: P.ate}));
   // equipe atual sempre (mesmo zerada) + quem mais tiver movimento no período (para o total fechar)
-  const nomes = [...new Set([...((D && D.equipe) || []), 'Time Santos'])];
+  const nomes = [...new Set([...((D && D.equipe) || [])])];
   const extra = new Set(R.rows.map(r => r.l.c));
   for (const c of R.res.consultores || []) extra.add(c.consultor);
   const calc = nome => { const f = mk({de: P.de, ate: P.ate, consultores: nome ? [nome] : []}), X = nome ? run(f) : R, e = X.res.eventos;
