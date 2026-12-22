@@ -592,6 +592,11 @@ def dedupe(leads, window_days=14):
                 c["ra"] = sorted({x for l in cl for x in (l.get("ra") or [])})
                 c["b"] = min(l["b"] for l in cl)
                 c["dd"] = [l["id"] for l in cl_sorted[1:]]
+                # etiqueta Digital: se QUALQUER negócio do ciclo tinha, o lead é Digital (consultor que recria o negócio
+                # sem a etiqueta não pode tirar o lead do B2C Digital nem da meta de MQL; caso real #55538 → #55625, 12/2026)
+                dig = next((x for l in cl for x in (l.get("lb") or []) if str(x).strip().lower() == "digital"), None)
+                if dig and not any(str(x).strip().lower() == "digital" for x in (c.get("lb") or [])):
+                    c["lb"] = list(c.get("lb") or []) + [dig]
                 if c["s"] == "open":
                     c["pv"] = sorted(x for l in cl if l["s"] == "open" for x in (l.get("pv") or []))
             if i > 0:

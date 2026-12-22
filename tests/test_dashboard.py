@@ -71,6 +71,14 @@ class VeracidadeTests(unittest.TestCase):
         # ganho nunca some dentro de um negócio aberto recriado depois (caso real 09/11/2026)
         out = painel.dedupe([mk(1, "won", "2026-11-03T12:00:00", []), mk(2, "open", "2026-11-09T10:00:00", [])])
         self.assertEqual((len(out), out[0]["id"], out[0]["s"], out[0]["dd"]), (1, 1, "won", [2]))
+        # negócio recriado SEM a etiqueta Digital continua Digital (caso real #55538 → #55625, 12/2026)
+        a, b = mk(1, "lost", "2026-12-09T10:00:00", []), mk(2, "open", "2026-12-21T18:00:00", [])
+        a["lb"], b["lb"] = ["Digital"], []
+        out = painel.dedupe([a, b])
+        self.assertEqual((len(out), out[0]["id"], out[0]["lb"]), (1, 2, ["Digital"]))
+        # e sem nenhuma etiqueta Digital no grupo, nada muda
+        a["lb"] = ["IND"]
+        self.assertEqual(painel.dedupe([a, b])[0]["lb"], [])
 
     def test_each_done_contact_counts(self):
         cache = {"users": {"1": "Consultor"}, "labels": {}, "stage_pipe": {}, "deals": [
