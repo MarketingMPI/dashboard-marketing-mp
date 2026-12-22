@@ -794,6 +794,8 @@ header.top{background:var(--bg);color:var(--fg);border-bottom:1px solid var(--bo
 .live{background:var(--bg);border:1px solid var(--border);color:var(--fg);font-weight:500;box-shadow:var(--sh-xs)}
 .live i{background:var(--vivo);box-shadow:0 0 0 3px rgba(0,166,17,.18)}
 .rfst,.upd .pdinfo{flex-basis:100%;max-width:none;text-align:right;color:var(--muted-fg)}.rfst.err{color:var(--verm)}
+/* aviso de leitura do Pipedrive atrasada: mesma linha discreta do .pdinfo, só que em âmbar (sem faixa/caixa) */
+.upd .pdwarn{flex-basis:100%;max-width:none;text-align:right;background:none;border:0;border-radius:0;padding:0;margin-top:0;font-size:11.5px;color:#b7791f;cursor:help}
 .usr{color:var(--muted-fg)}
 .usr button{background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:8px;box-shadow:var(--sh-xs)}
 .usr button:hover{background:var(--muted)}
@@ -979,7 +981,7 @@ footer.howto summary:hover{background:var(--muted)}
 }
 @media(max-width:760px){
   header.top{padding:10px 16px}
-  .upd{justify-content:flex-start}.rfst,.upd .pdinfo{text-align:left}
+  .upd{justify-content:flex-start}.rfst,.upd .pdinfo,.upd .pdwarn{text-align:left}
   .kpi{padding:12px}
 }
 </style>
@@ -7382,7 +7384,8 @@ function boot(data) {
   if (PDM.erro_pipedrive && PDM.pipedrive_em) {
     const u = new Date(PDM.pipedrive_em), loc = new Date(u.getTime() - 3 * 3600e3).toISOString();
     const el = document.createElement('span'); el.className = 'pdwarn';
-    el.textContent = `Pipedrive: ${PDM.erro_pipedrive}. Leads e funil mostram a leitura de ${fDay(loc.slice(0, 10))} ${loc.slice(11, 16)}; Meta, Kiwify e Instagram estão atualizados.`;
+    el.textContent = `⚠ Leads do Pipedrive: ${fDay(loc.slice(0, 10)) === fDay(TODAY) ? 'hoje' : fDay(loc.slice(0, 10))} às ${loc.slice(11, 16)} · leitura atrasada, nova tentativa na próxima hora`;
+    el.title = `Pipedrive: ${PDM.erro_pipedrive}. Leads e funil mostram a leitura anterior; Meta, Kiwify e Instagram estão atualizados.`;
     document.getElementById('upd').closest('.upd').appendChild(el);
   }
   if (D.verificacao) verifUI(D.verificacao);
