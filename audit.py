@@ -95,7 +95,9 @@ def lead_metrics(l, agora):
     # regra: agendado (ou ganho) conta como contatado; 1º contato = o que veio antes (contato ou agendamento)
     toques = ([dt(k[0][0])] if k else []) + ([t_ag] if t_ag else [])
     m["contatado"] = bool(k) or m["agendado"]
-    m["dias_1o_contato"] = max(0.0, dias(min(toques), e)) if m["contatado"] and toques else None
+    # 1º contato conta a partir da 1ª atividade em dia útil (l["a1"]), não da entrada (regra de 22/12/2026)
+    ini = dt(l["a1"]) if l.get("a1") else e
+    m["dias_1o_contato"] = max(0.0, dias(min(toques), ini)) if m["contatado"] and toques else None
 
     # reunião (contato meeting/qualificacao) — SPEC não manda limitar a 0
     reun = [dt(x[0]) for x in k if x[1] in REUNIAO_TIPOS]

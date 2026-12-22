@@ -1040,7 +1040,7 @@ footer.howto summary:hover{background:var(--muted)}
         <div><dt>Data do contato</dt><dd>Hora em que a atividade foi concluída. Contato lançado depois do fato (atividade criada já concluída, com data anterior) vale pela data informada na atividade. Cada atividade de contato concluída conta como 1 contato, mesmo que várias sejam concluídas no mesmo minuto.</dd></div>
         <div><dt>Período</dt><dd>Filtra pela data de entrada do lead (horário de Brasília), incluindo o primeiro e o último dia. A comparação (▲▼) usa o mesmo número de dias imediatamente anterior, com os mesmos filtros.</dd></div>
         <div><dt>Contato</dt><dd>Atividade de contato <b>concluída</b> no Pipedrive: ligação, WhatsApp, mensagem, e-mail ou reunião. Atividades pendentes da cadência não contam como contato.</dd></div>
-        <div><dt>Tempo até o 1º contato</dt><dd>Dias entre a entrada do lead e o primeiro contato concluído (0,5 d = 12 horas). Quem foi agendado conta como contatado, mesmo sem a atividade registrada; nesse caso vale a data do agendamento. Média e mediana calculadas só entre os leads contatados.</dd></div>
+        <div><dt>Tempo até o 1º contato</dt><dd>Dias entre o início da cadência e o primeiro contato concluído (0,5 d = 12 horas). O início é a 1ª atividade em dia útil: lead que entra depois das 18h ou no sábado/domingo tem a A01 passada para o próximo dia útil e conta a partir das 8h desse dia; lead que entra em dia útil antes das 8h conta a partir das 8h; nos demais casos, a partir da entrada. Quem foi agendado conta como contatado, mesmo sem a atividade registrada; nesse caso vale a data do agendamento. Média e mediana calculadas só entre os leads contatados.</dd></div>
         <div><dt>Agendado e Reunião</dt><dd><b>Agendado</b>: o lead chegou à etapa Reunião, Negociação ou Fechamento (ou foi ganho). <b>Reunião</b>: existe uma reunião (ou reunião de qualificação) concluída.</dd></div>
         <div><dt>Dias sem contato e parados</dt><dd>Só para leads abertos: dias desde o último contato (ou desde a entrada, se nunca houve contato). <b>Parado</b> = mais de 7 dias sem contato.</dd></div>
         <div><dt>Funil / Mapa do CRM</dt><dd>Etapas do funil sem o Cultivo. <b>Entraram</b>: leads que estiveram na etapa. <b>Avançaram</b>: chegaram a uma etapa seguinte (em Fechamento: ganhos). <b>Ainda estão</b>: abertos na etapa hoje. <b>Saíram sem avançar</b>: perdidos na etapa, enviados ao Cultivo ou que voltaram de etapa. Entraram = avançaram + ainda estão + saíram sem avançar. <b>Média até avançar</b>: dias da entrada na etapa até chegar à próxima (só quem avançou).</dd></div>
@@ -1139,7 +1139,8 @@ function derive(l, agora) {
   // 1º contato = o que veio primeiro: a 1ª atividade de contato ou o agendamento.
   const t1 = nk ? (tAg != null ? Math.min(tms(k[0][0]), tAg) : tms(k[0][0])) : tAg;
   const cont = nk > 0 || tAg != null || won;
-  const d1 = cont && t1 != null ? Math.max(0, (t1 - e) / DAY) : null;
+  // 1º contato conta a partir da 1ª atividade em dia útil (l.a1, regra de 22/12/2026); sem a1 = a própria entrada
+  const d1 = cont && t1 != null ? Math.max(0, (t1 - (l.a1 ? tms(l.a1) : e)) / DAY) : null;
   let reu = null;
   for (const x of k) if (MEETING_TYPES.has(x[1])) { reu = x; break; }
   let cPerda = null;
@@ -2380,7 +2381,7 @@ const LL_COLS = [
   {k: 'sg', t: 'Etapa', get: r => stageIdx(r.l.sg), html: r => stagePill(r.l.sg)},
   {k: 's', t: 'Status', html: r => statusPill(r.l.s)},
   {k: 'e', t: 'Entrada', html: r => entradaCell(r.l, r.d)},
-  {k: 'd1', t: '1º contato', num: true, tip: 'Dias da entrada até o 1º contato concluído (ou até o agendamento, se veio antes)', get: r => r.d.d1, html: r => dayCell(r.d.d1, 2)},
+  {k: 'd1', t: '1º contato', num: true, tip: 'Dias da 1ª atividade em dia útil até o 1º contato concluído (ou até o agendamento, se veio antes). Lead que entra depois das 18h ou no fim de semana conta a partir das 8h do próximo dia útil', get: r => r.d.d1, html: r => dayCell(r.d.d1, 2)},
   {k: 'nk', t: 'Contatos', num: true, tip: 'Contatos realizados (atividades de contato concluídas)', get: r => r.d.nk, html: r => r.d.nk ? fN(r.d.nk) : '<span class="red b">0</span>'},
   {k: 'last', t: 'Último contato', get: r => r.d.last, html: r => r.d.last ? fDMT(r.d.last) : '<span class="muted">–</span>'},
   {k: 'cad', t: 'Cadência', tip: 'Atividades pendentes no Pipedrive: em atraso (vencida antes de hoje), vence hoje, em dia (próxima data) ou sem próxima atividade', get: r => r.d.open ? ({atraso: 0, hoje: 1, dia: 2, sem: 3}[r.d.cad] * 1e4 - (r.d.dAtr || 0)) : null, html: r => cadPill(r.d)},
@@ -3170,7 +3171,7 @@ function insDrvHtml(o) {
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const POR = [];
   const FAZ_PAD = {'MQL': ['Manter verba e criativos e acompanhar o custo por lead no próximo período.', 'Revisar no Meta os anúncios com maior custo por lead e passar a verba para os de melhor resultado.'],
-    '1º contato do consultor em até 1 dia': ['Manter o rodízio e a A01 no dia da entrada, inclusive para quem entra sexta à noite.', 'Fazer a A01 no mesmo dia da entrada do lead, antes de qualquer outra atividade.'],
+    '1º contato do consultor em até 1 dia': ['Manter o rodízio e a A01 no 1º dia útil do lead, inclusive para quem entra sexta à noite (conta a partir das 8h de segunda).', 'Fazer a A01 no mesmo dia da entrada do lead, antes de qualquer outra atividade.'],
     'MQL → reunião agendada': ['Manter o convite com 2 horários já na 1ª ligação.', 'Oferecer 2 horários para a reunião já na 1ª ligação e cumprir as 5 atividades da cadência antes de perder o lead.'],
     'Agendada → realizada': ['Manter a confirmação por WhatsApp na véspera e no dia da reunião.', 'Confirmar toda reunião por WhatsApp na véspera e 2 horas antes, e registrar as faltas no Pipedrive.'],
     'Realizada → fechamento': ['Manter o roteiro e marcar o próximo passo ainda na reunião.', 'Sair de toda reunião com o próximo passo e a data do retorno marcados no Pipedrive.']};
@@ -3287,7 +3288,7 @@ function insDrvHtml(o) {
       if (tz.length >= 2 && tz[0].pct_contatados - tz[tz.length - 1].pct_contatados >= 20) bons.push(`${ESC(tz[0].consultor)} foi o destaque: contatou ${fP(tz[0].pct_contatados)} dos ${fN(tz[0].leads)} leads`);
       CUR.cs = cs; CUR.bons = bons; }
     card('1º contato do consultor em até 1 dia', 'Leads novos contatados (ou agendados) em até 24 horas', fP(v), `meta ${META_RAP}%`, x.leads ? st : null, '',
-      fator('1º contato médio', 't1', 'd', -1, 'Tempo médio da entrada até o 1º contato') + fator('Sem contato', 'semCont', 'n', -1, 'Leads novos sem nenhum contato registrado')
+      fator('1º contato médio', 't1', 'd', -1, 'Tempo médio da 1ª atividade em dia útil até o 1º contato') + fator('Sem contato', 'semCont', 'n', -1, 'Leads novos sem nenhum contato registrado')
       + fator('Entraram no fim de semana', 'fds', 'n', 0, 'Leads que entraram sábado ou domingo'), L);
   }
   // 3) Agendamento
@@ -3880,7 +3881,7 @@ function viewInsights() {
   h += '<div class="kpis k8 insk">' + [
     kpiCard({label: 'Leads novos', cls: 'hero', v: fN(x.leads), sub: `${fN(x.cont)} com contato · ${fN(x.semCont)} sem contato`, extra: pa('leads', insN1), d: insVarN(x.leads, B && B.leads, 1, rotMed, ['lead', 'leads']),
       tip: 'Leads que entraram no Funil Alpha no período (sem base importada e sem lançamentos retroativos)'}),
-    kpiCard({label: 'Primeiro contato do consultor', v: fTmp(x.t1), sub: `em média, da entrada do lead ao 1º contato · ${fP(x.rap)} em menos de 1 dia (${fN(x.rapN)} de ${fN(x.leads)})`, extra: pa('t1', fTmp), d: insVar(x.t1, B && B.t1, -1, fTmp, rotMed),
+    kpiCard({label: 'Primeiro contato do consultor', v: fTmp(x.t1), sub: `em média, do início da cadência (1º dia útil) ao 1º contato · ${fP(x.rap)} em menos de 1 dia (${fN(x.rapN)} de ${fN(x.leads)})`, extra: pa('t1', fTmp), d: insVar(x.t1, B && B.t1, -1, fTmp, rotMed),
       tip: 'Tempo médio entre a entrada do lead e o 1º contato FEITO PELO CONSULTOR (ligação, WhatsApp ou e-mail concluídos por ele, ou o agendamento). A mensagem automática da Patrícia não conta. Meta: ' + META_RAP + '% dos leads com o 1º contato do consultor em menos de 1 dia.'}),
     kpiCard({label: `Leads com atraso ${S.insModo === 'mensal' ? '(do mês)' : '(da semana)'}`, cls: AT.n ? 'red' : '', v: fN(AT.n), sub: AT.n ? `${fN(AT.sc)} sem contato · ${fN(AT.cc)} com retorno atrasado` : 'nenhuma atividade vencida',
       extra: `<div class="kx">de ${fN(AT.tot)} ${AT.tot === 1 ? 'lead' : 'leads'} do período · situação de hoje</div>`,
@@ -6097,7 +6098,7 @@ function openDrawer(id) {
   // linha do tempo
   const ev = [{t: l.e, o: 0, c: 'in', x: 'Entrada do lead', s: `${l.o} · ${l.c}`}];
   h.forEach((s, i) => ev.push({t: s[1], o: 1, c: 'st', x: `${i ? 'Mudou para' : 'Etapa inicial'}: ${stageName(s[0])}`, s: ''}));
-  k.forEach((x, i) => ev.push({t: x[0], o: 2, c: MEETING_TYPES.has(x[1]) ? 'mt' : '', x: tipoNome(x[1]), s: `${i + 1}º contato${i === 0 ? ` · ${fD(d.d1)} após a entrada` : ''}`}));
+  k.forEach((x, i) => ev.push({t: x[0], o: 2, c: MEETING_TYPES.has(x[1]) ? 'mt' : '', x: tipoNome(x[1]), s: `${i + 1}º contato${i === 0 ? ` · ${fD(d.d1)} após ${l.a1 ? `o início da cadência (${fDT(l.a1)})` : 'a entrada'}` : ''}`}));
   if (l.s === 'won' && l.w) ev.push({t: l.w, o: 3, c: 'won', x: 'Ganho', s: `${fD(d.dGanho)} após a entrada`});
   if (l.s === 'lost' && l.l) ev.push({t: l.l, o: 3, c: 'lost', x: `Perdido: ${l.lr || SEM_MOTIVO}`, s: `${fD(d.dPerda)} após a entrada · ${fN(d.cPerda)} contatos até a perda`});
   ev.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.o - b.o);

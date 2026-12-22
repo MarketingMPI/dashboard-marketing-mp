@@ -54,6 +54,26 @@ class VeracidadeTests(unittest.TestCase):
         b = {"done_at": "2026-10-14 15:00:00", "add": "2026-10-10 10:00:00", "due": "2026-10-13", "due_t": None}
         self.assertEqual(painel.contact_time(b), "2026-10-14T12:00:00")
 
+    def test_inicio_contagem_1o_contato_dia_util(self):
+        A = lambda add, due: {"add": add, "due": due, "deleted": False}
+        f = painel.inicio_contagem
+        # sexta 23:36 (BRT), A01 empurrada para segunda -> conta da segunda 8h
+        self.assertEqual(f("2026-12-18T23:36:00", [A("2026-12-19 02:36:10", "2026-12-21")]), "2026-12-21T08:00:00")
+        # sábado 15:23, A01 na segunda
+        self.assertEqual(f("2026-12-19T15:23:00", [A("2026-12-19 18:23:05", "2026-12-21")]), "2026-12-21T08:00:00")
+        # dia útil 13:01, A01 no mesmo dia -> a própria entrada
+        self.assertIsNone(f("2026-12-21T13:01:00", [A("2026-12-21 16:01:02", "2026-12-21")]))
+        # dia útil 00:45 -> 8h do mesmo dia
+        self.assertEqual(f("2026-12-22T00:45:00", [A("2026-12-22 03:45:03", "2026-12-22")]), "2026-12-22T08:00:00")
+        # 1ª atividade é um retorno marcado longe (não é o empurrão do dia útil) -> entrada
+        self.assertIsNone(f("2026-12-21T15:58:00", [A("2026-12-21 19:03:00", "2027-01-13")]))
+        # sem atividade -> entrada
+        self.assertIsNone(f("2026-12-21T15:58:00", []))
+        # lead de fim de semana antigo, sem atividade empurrada -> entrada
+        self.assertIsNone(f("2026-10-03T10:00:00", [A("2026-10-03 13:00:00", "2026-10-03")]))
+        # dia útil 10h com A01 vencendo no dia seguinte (não é a regra do dia útil) -> entrada
+        self.assertIsNone(f("2026-09-15T10:00:00", [A("2026-09-15 13:00:00", "2026-09-16")]))
+
     def test_dedupe_same_cycle_merges_new_cycle_counts_again(self):
         mk = lambda i, s, e, k: {"id": i, "s": s, "e": e, "ec": e, "ef": "Criação no CRM", "b": 0, "pk": ["x"], "k": k}
         # duplicidade no mesmo ciclo (6 dias) -> um lead só, entrada = a mais antiga

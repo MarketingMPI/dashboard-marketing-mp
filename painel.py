@@ -550,8 +550,36 @@ def model(cache):
             "k": contacts, "ns": noshow, "ra": ra,
             "pa": len(pend), "nx": pend[0] if pend else None, "pv": pv,
             "h": hist, "pp": assumido_parado(d, info, users),
+            "a1": inicio_contagem(entry, info["acts"]),
         })
+        if not leads[-1]["a1"]: leads[-1].pop("a1")
     return dedupe(leads), excl
+
+
+# Início da contagem do 1º contato (22/12/2026, pedido do usuário): a partir da 1ª atividade em DIA ÚTIL, não da entrada.
+# No Pipedrive a A01 é criada na hora em que o lead entra (até no fim de semana); a automação "Cadência MQL - lead fora do
+# horário" (n8n) só muda o VENCIMENTO dela para o próximo dia útil quando o lead entra depois das 18h ou no sábado/domingo.
+# Então: vencimento da 1ª atividade criada no ciclo depois do dia da entrada -> a contagem começa nesse dia útil às
+# INICIO_EXPEDIENTE; entrada em dia útil antes do expediente -> começa no expediente do mesmo dia; senão, na entrada.
+INICIO_EXPEDIENTE = "08:00"
+
+
+def inicio_contagem(entry, acts):
+    """ISO BRT de onde começa a contar o 1º contato, ou None quando é a própria entrada."""
+    if not entry: return None
+    dia_e = date.fromisoformat(entry[:10])
+    prox = dia_e + timedelta(days=1)
+    while prox.weekday() >= 5: prox += timedelta(days=1)
+    cand = sorted((brt(a["add"]), a.get("due")) for a in acts if a.get("add") and not a.get("deleted")
+                  and brt(a["add"]) >= (datetime.fromisoformat(entry[:19]) - timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%S"))
+    dia = dia_e
+    fora = dia_e.weekday() >= 5 or entry[11:16] >= "18:00"   # mesma regra da automação: depois das 18h ou fim de semana
+    if fora and cand and cand[0][1]:
+        due = date.fromisoformat(cand[0][1][:10])
+        if dia_e < due <= prox: dia = due            # só o empurrão da regra do dia útil (nunca um retorno agendado longe)
+    if dia.weekday() >= 5: return None                # entrada no fim de semana sem atividade empurrada: fica a entrada
+    ini = f"{dia.isoformat()}T{INICIO_EXPEDIENTE}:00"
+    return ini if ini > entry[:19] else None
 
 
 def dedupe(leads, window_days=14):
@@ -586,6 +614,8 @@ def dedupe(leads, window_days=14):
             if len(cl) > 1:
                 first = cl[0]
                 c["e"] = first["e"]
+                c.pop("a1", None)                       # início da contagem do 1º contato vem do negócio que entrou primeiro
+                if first.get("a1"): c["a1"] = first["a1"]
                 c["ef"] = first["ef"] if first is cl_sorted[0] else f"{first['ef']} — negócio anterior #{first['id']}"
                 c["k"] = sorted(x for l in cl for x in l["k"])
                 c["ns"] = sorted(x for l in cl for x in (l.get("ns") or []))

@@ -37,6 +37,8 @@ Publicado em https://marketingmpi.github.io/dashboard-marketing-mp/ (repo renome
                                // Importação CSV do Meta (nota) | Entrada no Meta/AC (nota) | 1º contato registrado (anterior à criação no CRM)
     b: 0|1,                    // 1 = base reativada (ex-clientes importados / vindos da Base de Relacionamento) — só informativo; entra por padrão
     dd: [54637],               // (opcional) outros negócios da MESMA pessoa absorvidos neste lead
+    a1: "2026-12-21T08:00:00", // (opcional) início da contagem do 1º contato: 8h do dia útil da A01 quando o lead entrou depois das 18h,
+                               // no fim de semana (A01 empurrada) ou em dia útil antes das 8h; ausente = a própria entrada
     w: null|"...",             // ganho em (BRT)
     l: null|"...",             // perdido em (BRT)
     lr: null|"Sem contato",    // motivo da perda
@@ -59,7 +61,7 @@ E (etiquetas: tem ao menos uma das selecionadas), E busca de texto (case/acento-
 - `leads` = |P|
 - `contatados` = leads com `k.length > 0`;  `sem_contato` = |P| − contatados;  `pct_contatados` = contatados/|P|·100
 - `fim_de_semana` = leads cuja data de entrada cai em sábado ou domingo
-- `dias_1o_contato` (por lead contatado) = max(0, dias(k[0][0] − e)); KPI = **média** e **mediana** sobre os contatados
+- `dias_1o_contato` (por lead contatado) = max(0, dias(k[0][0] − (a1 ou e))) — desde 22/12/2026 conta a partir da 1ª atividade em dia útil (`a1`); KPI = **média** e **mediana** sobre os contatados
 - `contatos_por_lead` = média de `k.length` sobre os contatados
 - `agendado` = lead que chegou à etapa Reunião ou além: existe segmento em `h` com etapa ∈ {348,349,350}, OU `s=="won"`.
   `dias_ate_agendamento` = dias(1º momento de reunião marcada − e), mínimo 0. Reunião marcada (`audit.agenda_tempos`) = entrada
