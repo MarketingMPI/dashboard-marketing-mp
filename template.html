@@ -2381,7 +2381,7 @@ const LL_COLS = [
   {k: 'sg', t: 'Etapa', get: r => stageIdx(r.l.sg), html: r => stagePill(r.l.sg)},
   {k: 's', t: 'Status', html: r => statusPill(r.l.s)},
   {k: 'e', t: 'Entrada', html: r => entradaCell(r.l, r.d)},
-  {k: 'd1', t: '1º contato', num: true, tip: 'Dias da 1ª atividade em dia útil até o 1º contato concluído (ou até o agendamento, se veio antes). Lead que entra depois das 18h ou no fim de semana conta a partir das 8h do próximo dia útil', get: r => r.d.d1, html: r => dayCell(r.d.d1, 2)},
+  {k: 'd1', t: '1º contato', num: true, tip: 'Dias da 1ª atividade em dia útil até o 1º contato concluído (ou até o agendamento, se veio antes). Lead que entra depois das 18h ou no fim de semana conta a partir das 8h do próximo dia útil. Em vermelho: acima de 1 dia, fora da meta', get: r => r.d.d1, html: r => dayCell(r.d.d1, 1)},
   {k: 'nk', t: 'Contatos', num: true, tip: 'Contatos realizados (atividades de contato concluídas)', get: r => r.d.nk, html: r => r.d.nk ? fN(r.d.nk) : '<span class="red b">0</span>'},
   {k: 'last', t: 'Último contato', get: r => r.d.last, html: r => r.d.last ? fDMT(r.d.last) : '<span class="muted">–</span>'},
   {k: 'cad', t: 'Cadência', tip: 'Atividades pendentes no Pipedrive: em atraso (vencida antes de hoje), vence hoje, em dia (próxima data) ou sem próxima atividade', get: r => r.d.open ? ({atraso: 0, hoje: 1, dia: 2, sem: 3}[r.d.cad] * 1e4 - (r.d.dAtr || 0)) : null, html: r => cadPill(r.d)},
